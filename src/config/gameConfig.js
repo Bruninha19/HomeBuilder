@@ -25,6 +25,25 @@ export const TILE_TYPES = {
 
 export const ROOM_TYPES = ['bedroom', 'bathroom', 'living', 'kitchen', 'garage'];
 
+// Tamanho dos cômodos (em quadrados, sem contar paredes)
+// min = menor tamanho aceito pelo cliente; ref = tamanho usado para calcular orçamento/prazo
+export const ROOM_RULES = {
+    bedroom:  { min: 6, ref: 9 },
+    bathroom: { min: 4, ref: 4 },
+    living:   { min: 9, ref: 12 },
+    kitchen:  { min: 6, ref: 9 },
+    garage:   { min: 8, ref: 12 }
+};
+
+export const BALANCE = {
+    requireWalls: true,   // cômodo só vale se estiver fechado e tiver porta
+    moneyMargin: 1.2,     // folga sobre o custo da casa de referência (1.2 = 20%)
+    materialMargin: 1.2,  // folga de materiais no depósito
+    deadlineMargin: 1.2,  // folga no prazo
+    tripEffort: 5,        // tempo gasto a cada ida ao depósito (10 = 1 dia)
+    helperFee: 0.25       // acréscimo no custo do que o ajudante constrói
+};
+
 export const REQUIREMENTS = {
     bedroom: 'Quartos',
     bathroom: 'Banheiros',
@@ -36,8 +55,7 @@ export const REQUIREMENTS = {
 
 export const BUILDER_CONFIG = {  //confs do boneco:
     bagCapacity: 20,             // qtd de materiais que o personagem carrega
-    budgetPerMaterial: 100,      // estoque do depósito = orçamento / este valor
-    effortPerDay: 10,            // dias de trabalho para construir um quadrado
+    effortPerDay: 10,            // pontos de trabalho que formam 1 dia (ver "days" em TILE_TYPES)
     stepMs: 130,                 // tempo entre passos
     workMs: 300                  // tempo de animação por do quadrado construído
 };

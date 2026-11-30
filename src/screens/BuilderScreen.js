@@ -1,5 +1,5 @@
 import { Graphics, Text, Container } from 'pixi.js';
-import { GAME_CONFIG, BUILDER_CONFIG } from '../config/gameConfig.js';
+import { GAME_CONFIG, BUILDER_CONFIG, BALANCE } from '../config/gameConfig.js';
 import { state, subscribe, persist } from '../core/gameState.js';
 import * as rules from '../core/constructionRules.js';
 import { exportProject } from '../services/projectService.js';
@@ -116,6 +116,10 @@ export class BuilderScreen {
         this.say(rules.pendingCells(this.grid, this.built).length
             ? 'Pegue materiais no depósito (M) com a tecla E.'
             : '🏆 Construção finalizada!');
+
+        const review = state.project.clientReview;
+
+        if (review) this.say(`Resposta do cliente: ${review.notes}`);
     }
 
     /* ---------- Entrada do jogador ---------- */
@@ -199,7 +203,22 @@ export class BuilderScreen {
             notify('Progresso exportado!');
         });
 
+        button('send-construction', () => this.sendToClient());
+
         bindImport('builder-import');
+    }
+
+    sendToClient() {
+        if (rules.pendingCells(this.grid, this.built).length) {
+            notify('Conclua todos os elementos antes de enviar ao cliente.');
+            return;
+        }
+
+        delete state.project.clientReview;
+        state.project.project.status = 'awaiting-client-review';
+        persist();
+        exportProject(state.project, 'obra-final', state.construction);
+        notify('Obra enviada para validação!');
     }
 
     stopAutomation() {
@@ -273,14 +292,15 @@ export class BuilderScreen {
         return useful(this.here) ? this.here : null;
     }
 
-    check(target, player = this.here) {
+    check(target, player = this.here, fee = 0) {
         return rules.checkBuild({
             grid: this.grid,
             construction: state.construction,
             built: this.built,
             player,
             depot: this.depot,
-            target
+            target,
+            fee
         });
     }
 
@@ -318,8 +338,8 @@ export class BuilderScreen {
         this.renderHUD();
     }
 
-    startWork(target) {
-        const result = this.check(target);
+    startWork(target, fee = 0) {
+        const result = this.check(target, this.here, fee);
 
         if (!result.ok) {
             this.say(result.reason);
@@ -329,17 +349,17 @@ export class BuilderScreen {
         const type = rules.typeAt(this.grid, target);
 
         this.faceCell(target);
-        this.work = { target, elapsed: 0, duration: type.days * BUILDER_CONFIG.workMs };
+        this.work = { target, fee, elapsed: 0, duration: type.days * BUILDER_CONFIG.workMs };
         this.say(`Construindo ${type.name.toLowerCase()}...`);
 
         return true;
     }
 
     finishWork() {
-        const { target } = this.work;
+        const { target, fee } = this.work;
         this.work = null;
 
-        rules.applyBuild(this.grid, state.construction, target);
+        rules.applyBuild(this.grid, state.construction, target, fee);
         this.built.add(target);
 
         const left = rules.pendingCells(this.grid, this.built).length;
@@ -352,7 +372,7 @@ export class BuilderScreen {
             this.auto = false;
             state.construction.completedAt = new Date().toISOString();
             persist();
-            this.say('🏆 Construção finalizada!');
+            this.say('🏆 Construção finalizada! Envie a obra para o cliente validar.');
             notify('Casa construída!');
         } else {
             this.say(`${rules.typeAt(this.grid, target).name} pronto(a)!`);
@@ -373,7 +393,7 @@ export class BuilderScreen {
 
             const type = rules.typeAt(this.grid, target);
 
-            if (construction.money < type.cost) continue;
+            if (construction.money < rules.priceOf(type, BALANCE.helperFee)) continue;
 
             if (construction.bag < type.materials) {
                 needMaterials ||= construction.bag + construction.stock >= type.materials;
@@ -383,10 +403,10 @@ export class BuilderScreen {
             const beside = index => rules.neighbors(target).includes(index);
             const path = rules.findPath(this.here, beside, this.blocked);
 
-            if (!path || !this.check(target, path.at(-1) ?? this.here).ok) continue;
+            if (!path || !this.check(target, path.at(-1) ?? this.here, BALANCE.helperFee).ok) continue;
 
             this.path = path;
-            this.arrival = () => this.startWork(target);
+            this.arrival = () => this.startWork(target, BALANCE.helperFee);
             return;
         }
 
@@ -491,7 +511,9 @@ export class BuilderScreen {
         byId('resource-days').textContent = `${days}d`;
         byId('construction-progress').style.width = `${percentage}%`;
         byId('progress-label').textContent = `${percentage}% concluído (${done}/${total})`;
-        byId('build-all').textContent = this.auto ? 'Parar ajudante' : 'Ajudante automático';
+        byId('build-all').textContent = this.auto
+            ? 'Parar ajudante'
+            : `Ajudante automático (+${Math.round(BALANCE.helperFee * 100)}% no custo)`;
 
         const status = byId('builder-status');
         const info = byId('construction-info');

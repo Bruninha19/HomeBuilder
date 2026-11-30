@@ -1,6 +1,7 @@
 import { REQUIREMENTS } from '../config/gameConfig.js';
 import { state, subscribe, persist, completePlan } from '../core/gameState.js';
 import { createEmptyGrid, validateRequirements } from '../core/planRules.js';
+import { estimatePlan } from '../core/balanceRules.js';
 import { exportProject } from '../services/projectService.js';
 import { PlanRenderer } from '../rendering/PlanRenderer.js';
 import { cellFromEvent } from '../rendering/createPixiApp.js';
@@ -107,6 +108,16 @@ export class ArchitectScreen {
             return;
         }
 
+        const over = this.compareWithBrief().filter(item => item.value > item.limit);
+
+        if (over.length && !confirm(
+            `A planta passa do que o cliente disponibilizou:\n${over
+                .map(item => `- ${item.label}: ${item.value} de ${item.limit}`)
+                .join('\n')}\n\nConcluir mesmo assim?`
+        )) {
+            return;
+        }
+
         if (state.construction?.built.length &&
             !confirm('A obra em andamento será reiniciada. Continuar?')) {
             return;
@@ -115,6 +126,17 @@ export class ArchitectScreen {
         completePlan();
         exportProject(state.project, 'planta');
         notify('Planta concluída e exportada!');
+    }
+
+    compareWithBrief() {
+        const estimate = estimatePlan(state.draft);
+        const { budget, materials, deadline } = state.project.client;
+
+        return [
+            { label: 'Custo', value: estimate.money, limit: budget },
+            { label: 'Materiais', value: estimate.materials, limit: materials },
+            { label: 'Dias', value: estimate.days, limit: deadline }
+        ];
     }
 
     refresh() {
@@ -137,20 +159,24 @@ export class ArchitectScreen {
             return;
         }
 
-        const { project, client } = state.project;
+        const { project, client, clientReview } = state.project;
 
         status.textContent = `Editando: ${project.name}`;
         info.innerHTML = `
             <strong>${escapeHTML(project.name)}</strong><br>
             Estilo: ${escapeHTML(client.style)}<br>
             Orçamento: $${client.budget}<br>
-            Prazo: ${client.deadline} dias
+            Prazo: ${client.deadline} dias<br>
+            Materiais: ${client.materials}
             <hr>
             ${Object.entries(REQUIREMENTS)
                 .map(([key, label]) => `${label}: ${client.requirements[key]}`)
                 .join('<br>')}
             <hr>
             ${escapeHTML(client.notes || 'Sem observações.')}
+            ${clientReview
+                ? `<hr><strong>Resposta do cliente:</strong> ${escapeHTML(clientReview.notes)}`
+                : ''}
         `;
     }
 
@@ -165,6 +191,13 @@ export class ArchitectScreen {
         const results = validateRequirements(state.draft, state.project.client.requirements);
         const done = results.filter(result => result.valid).length;
 
+        const forecast = this.compareWithBrief().map(item => `
+            <div class="requirement">
+                <span>${item.label} previsto</span>
+                <span class="${item.value > item.limit ? 'bad' : 'good'}">${item.value}/${item.limit}</span>
+            </div>
+        `).join('');
+
         element.innerHTML = results.map(result => `
             <div class="requirement">
                 <span>${result.label}</span>
@@ -172,6 +205,11 @@ export class ArchitectScreen {
                     ${result.actual}/${result.required} ${result.valid ? '✓' : '✗'}
                 </span>
             </div>
-        `).join('') + `<hr><strong>${Math.round(done / results.length * 100)}% dos requisitos atendidos</strong>`;
+            ${!result.valid && result.problems.length
+                ? `<small class="warning">Há cômodo ${result.problems.join(', ')}.</small>`
+                : ''}
+        `).join('')
+            + `<hr><strong>${Math.round(done / results.length * 100)}% dos requisitos atendidos</strong><hr>`
+            + forecast;
     }
 }

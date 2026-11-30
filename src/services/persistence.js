@@ -1,4 +1,3 @@
-// Arquivos JSON e salvamento automático no navegador
 const STORAGE_KEY = 'houseBuilder_v2';
 
 export function downloadJSON(data, filename) {

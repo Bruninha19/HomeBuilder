@@ -1,4 +1,4 @@
-import { GAME_CONFIG, TILE_TYPES, BUILDER_CONFIG } from '../config/gameConfig.js';
+import { GAME_CONFIG, TILE_TYPES, BUILDER_CONFIG, BALANCE } from '../config/gameConfig.js';
 
 const { width, height } = GAME_CONFIG;
 
@@ -35,10 +35,10 @@ export function isBlocked(grid, built, index) {
 
 export const daysFrom = effort => Math.ceil(effort / BUILDER_CONFIG.effortPerDay);
 
-export function createConstruction(budget) {
+export function createConstruction({ budget, materials }) {
     return {
         money: budget,
-        stock: Math.max(20, Math.floor(budget / BUILDER_CONFIG.budgetPerMaterial)),
+        stock: materials,
         bag: 0,
         effort: 0,
         built: [],
@@ -112,14 +112,16 @@ export function findDepot(grid) {
     return [...largest].sort((a, b) => score(a) - score(b))[0] ?? 0;
 }
 
-export function checkBuild({ grid, construction, built, player, depot, target }) {
+export const priceOf = (type, fee = 0) => Math.ceil(type.cost * (1 + fee));
+
+export function checkBuild({ grid, construction, built, player, depot, target, fee = 0 }) {
     const type = typeAt(grid, target);
     const fail = reason => ({ ok: false, reason });
 
     if (!type) return fail('Não há nada na planta aqui.');
     if (built.has(target)) return fail('Esse elemento já foi construído.');
     if (type.solid && player === target) return fail('Saia de cima do tile antes de construir.');
-    if (construction.money < type.cost) return fail('Dinheiro insuficiente!');
+    if (construction.money < priceOf(type, fee)) return fail('Dinheiro insuficiente!');
     if (construction.bag < type.materials) return fail('Mochila sem materiais. Vá até o depósito.');
 
     if (type.solid) {
@@ -135,10 +137,10 @@ export function checkBuild({ grid, construction, built, player, depot, target })
     return { ok: true };
 }
 
-export function applyBuild(grid, construction, target) {
+export function applyBuild(grid, construction, target, fee = 0) {
     const type = typeAt(grid, target);
 
-    construction.money -= type.cost;
+    construction.money -= priceOf(type, fee);
     construction.bag -= type.materials;
     construction.effort += type.days;
     construction.built.push(target);
@@ -153,6 +155,9 @@ export function refillBag(construction) {
 
     construction.bag += amount;
     construction.stock -= amount;
+
+    // ida ao depósito consome tempo
+    if (amount) construction.effort += BALANCE.tripEffort;
 
     return amount;
 }

@@ -1,4 +1,3 @@
-// Fonte única dos dados do jogo, compartilhada pelas três telas
 import { createEmptyGrid, sanitizeGrid, buildFloorPlan } from './planRules.js';
 import { createConstruction } from './constructionRules.js';
 import { saveLocal, loadLocal } from '../services/persistence.js';
@@ -44,7 +43,8 @@ export function loadProject(data) {
 export function completePlan() {
     state.project.floorPlan = buildFloorPlan(state.draft);
     state.project.project.status = 'designed';
-    state.construction = createConstruction(state.project.client.budget);
+    delete state.project.clientReview; // planta nova, avaliação antiga não vale
+    state.construction = createConstruction(state.project.client);
 
     persist();
     emit();

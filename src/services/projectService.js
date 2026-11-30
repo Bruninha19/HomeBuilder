@@ -1,7 +1,7 @@
-// Formato do JSON: criação, validação e exportação
 import { GAME_CONFIG, REQUIREMENTS } from '../config/gameConfig.js';
 import { sanitizeGrid } from '../core/planRules.js';
 import { createConstruction, daysFrom, planCells } from '../core/constructionRules.js';
+import { briefLimits } from '../core/balanceRules.js';
 import { downloadJSON } from './persistence.js';
 
 const toNumber = value => Math.max(0, Number(value) || 0);
@@ -12,7 +12,9 @@ function parseRequirements(source = {}) {
     );
 }
 
-export function createProject({ name, budget, deadline, style, notes, requirements }) {
+export function createProject({ name, budget, deadline, materials, style, notes, requirements }) {
+    const parsed = parseRequirements(requirements);
+
     return {
         version: 2,
         game: 'House Builder',
@@ -25,9 +27,10 @@ export function createProject({ name, budget, deadline, style, notes, requiremen
         client: {
             budget: toNumber(budget),
             deadline: toNumber(deadline),
+            materials: toNumber(materials) || briefLimits(parsed).materials,
             style,
             notes,
-            requirements: parseRequirements(requirements)
+            requirements: parsed
         },
         floorPlan: null,
         construction: null
@@ -49,6 +52,8 @@ export function parseProject(data) {
         throw new Error('Dimensões da planta incompatíveis.');
     }
 
+    const requirements = parseRequirements(data.client.requirements);
+
     return {
         ...data,
         project: { ...data.project, name: String(data.project.name || 'Nova Casa') },
@@ -56,9 +61,10 @@ export function parseProject(data) {
             ...data.client,
             budget: toNumber(data.client.budget),
             deadline: toNumber(data.client.deadline),
+            materials: toNumber(data.client.materials) || briefLimits(requirements).materials,
             style: String(data.client.style || ''),
             notes: String(data.client.notes || ''),
-            requirements: parseRequirements(data.client.requirements)
+            requirements
         },
         floorPlan: plan ? { ...plan, grid: sanitizeGrid(plan.grid) } : null,
         construction: null // o andamento fica em state.construction
@@ -66,7 +72,7 @@ export function parseProject(data) {
 }
 
 export function parseConstruction(saved, project) {
-    const fresh = createConstruction(project.client.budget);
+    const fresh = createConstruction(project.client);
 
     if (!saved) return fresh;
 
