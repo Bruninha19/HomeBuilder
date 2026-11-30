@@ -752,3 +752,31 @@ footer {
     }
 
 }
+/* =========================================
+   PIXIJS
+========================================= */
+
+.pixi-container {
+    width: 720px;
+    height: 480px;
+
+    flex: 0 0 auto;
+
+    overflow: hidden;
+}
+
+.pixi-container canvas {
+    width: 720px;
+    height: 480px;
+
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+
+    cursor: crosshair;
+}
+/* Ajustes do PixiJS: sem borda no canvas (evita cortar a grade) */
+.pixi-container canvas {
+    display: block;
+    border: 0;
+    touch-action: none;
+}
