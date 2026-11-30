@@ -7,7 +7,6 @@
 
     <title>House Builder</title>
 
-    <link rel="stylesheet" href="style.css">
 </head>
 
 <body>
@@ -321,11 +320,10 @@
 
                     <div class="canvas-container">
 
-                        <canvas
-                            id="architect-canvas"
-                            width="720"
-                            height="480"
-                        ></canvas>
+                    <div
+                        id="architect-canvas"
+                        class="pixi-container"
+                    ></div>
 
                     </div>
 
@@ -379,7 +377,7 @@
                             </div>
 
                             <div class="resource-card">
-                                <small>MATERIAIS</small>
+                                <small>MOCHILA</small>
                                 <strong id="resource-materials">0</strong>
                             </div>
 
@@ -430,14 +428,14 @@
                             class="button primary full-width"
                             id="build-selected"
                         >
-                            Construir selecionado
+                            Construir / Pegar (E)
                         </button>
 
                         <button
                             class="button full-width"
                             id="build-all"
                         >
-                            Construir tudo
+                            Ajudante automático
                         </button>
 
                         <button
@@ -458,7 +456,7 @@
 
                         <div>
                             <h2>🏠 Construção da casa</h2>
-                            <small>Selecione os elementos da planta.</small>
+                            <small>WASD/setas: andar · Shift+direção: virar · E: construir</small>
                         </div>
 
                         <div id="builder-status">
@@ -469,11 +467,10 @@
 
                     <div class="canvas-container">
 
-                        <canvas
-                            id="builder-canvas"
-                            width="720"
-                            height="480"
-                        ></canvas>
+                    <div
+                        id="builder-canvas"
+                        class="pixi-container"
+                    ></div>
 
                     </div>
 
@@ -604,7 +601,7 @@
 
     <div id="toast" class="toast"></div>
 
-    <script src="game.js"></script>
+    <script type="module" src="/src/main.js"></script>
 
 </body>
 </html>
