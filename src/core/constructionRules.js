@@ -42,16 +42,61 @@ export function createConstruction(budget) {
         bag: 0,
         effort: 0,
         built: [],
-        completedAt: null
+        completedAt: null,
+        deadlineExtension: 0,
+        extensionUsed: false,
+        extensionCost: 0,
+        fastMode: false,
+        acceleratedTiles: 0
     };
 }
 
-export function requiredResources(grid, built) {
+export function acceleratedCost(type) {
+    return Math.ceil(type.cost * 0.5);
+}
+
+export function buildCost(type, accelerated = false) {
+    return type.cost + (accelerated ? acceleratedCost(type) : 0);
+}
+
+export function deadlineExtensionTerms(project) {
+    const deadline = Number(project?.client?.deadline) || 0;
+    const budget = Number(project?.client?.budget) || 0;
+
+    return {
+        days: Math.max(1, Math.ceil(deadline * 0.25)),
+        cost: Math.max(1, Math.ceil(budget * 0.05))
+    };
+}
+
+export function requestDeadlineExtension(construction, project) {
+    if (construction.extensionUsed) {
+        return { ok: false, reason: 'A extensão de prazo já foi solicitada.' };
+    }
+
+    const terms = deadlineExtensionTerms(project);
+
+    if (construction.money < terms.cost) {
+        return {
+            ok: false,
+            reason: `Dinheiro insuficiente. A extensão custa $${terms.cost}.`
+        };
+    }
+
+    construction.money -= terms.cost;
+    construction.deadlineExtension = terms.days;
+    construction.extensionCost = terms.cost;
+    construction.extensionUsed = true;
+
+    return { ok: true, terms };
+}
+
+export function requiredResources(grid, built, accelerated = false) {
     return pendingCells(grid, built).reduce((total, index) => {
         const type = typeAt(grid, index);
 
         return {
-            money: total.money + type.cost,
+            money: total.money + buildCost(type, accelerated),
             materials: total.materials + type.materials
         };
     }, { money: 0, materials: 0 });
@@ -112,14 +157,24 @@ export function findDepot(grid) {
     return [...largest].sort((a, b) => score(a) - score(b))[0] ?? 0;
 }
 
-export function checkBuild({ grid, construction, built, player, depot, target }) {
+export function checkBuild({
+    grid,
+    construction,
+    built,
+    player,
+    depot,
+    target,
+    accelerated = false
+}) {
     const type = typeAt(grid, target);
     const fail = reason => ({ ok: false, reason });
 
     if (!type) return fail('Não há nada na planta aqui.');
     if (built.has(target)) return fail('Esse elemento já foi construído.');
     if (type.solid && player === target) return fail('Saia de cima do tile antes de construir.');
-    if (construction.money < type.cost) return fail('Dinheiro insuficiente!');
+    if (construction.money < buildCost(type, accelerated)) {
+        return fail('Dinheiro insuficiente para construir esse elemento.');
+    }
     if (construction.bag < type.materials) return fail('Mochila sem materiais. Vá até o depósito.');
 
     if (type.solid) {
@@ -135,12 +190,13 @@ export function checkBuild({ grid, construction, built, player, depot, target })
     return { ok: true };
 }
 
-export function applyBuild(grid, construction, target) {
+export function applyBuild(grid, construction, target, accelerated = construction.fastMode) {
     const type = typeAt(grid, target);
 
-    construction.money -= type.cost;
+    construction.money -= buildCost(type, accelerated);
     construction.bag -= type.materials;
-    construction.effort += type.days;
+    construction.effort += type.days * (accelerated ? 0.5 : 1);
+    if (accelerated) construction.acceleratedTiles++;
     construction.built.push(target);
 }
 
