@@ -188,14 +188,17 @@ export class ArchitectScreen {
 
     renderValidation() {
         const element = byId('validation-results');
+        const feedback = byId('architect-learning-feedback');
 
         if (!this.hasImportedProject || !state.project) {
             element.textContent = 'Importe um briefing para começar.';
+            feedback.textContent = 'REQ: importe o briefing para conferir se cada necessidade do cliente foi representada na planta.';
             return;
         }
 
         const results = validateRequirements(state.draft, state.project.client.requirements);
         const done = results.filter(result => result.valid).length;
+        const pending = results.filter(result => !result.valid);
 
         element.innerHTML = results.map(result => `
             <div class="requirement">
@@ -205,5 +208,9 @@ export class ArchitectScreen {
                 </span>
             </div>
         `).join('') + `<hr><strong>${Math.round(done / results.length * 100)}% dos requisitos atendidos</strong>`;
+
+        feedback.textContent = pending.length
+            ? `REQ: faltam ${pending.map(result => result.label.toLowerCase()).join(', ')}. Corrigir agora reduz o risco de retrabalho durante a construção.`
+            : 'REQ: todos os critérios do briefing estão representados. Esta verificação antes da construção ajuda a prevenir retrabalho na entrega.';
     }
 }

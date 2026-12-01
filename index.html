@@ -193,6 +193,13 @@
                     </button>
                 </div>
 
+                <div id="client-learning-feedback" class="info-box learning-feedback">
+                    <strong>REQ — levantamento de requisitos:</strong>
+                    registre as necessidades do cliente como critérios verificáveis.
+                    A planta e a entrega final serão comparadas com este briefing; requisitos
+                    claros ajudam a evitar retrabalho.
+                </div>
+
             </div>
 
         </section>
@@ -309,6 +316,10 @@
 
                         <div id="validation-results">
                             Importe um briefing para começar.
+                        </div>
+
+                        <div id="architect-learning-feedback" class="info-box learning-feedback">
+                            <strong>REQ:</strong> valide a planta com o briefing antes de iniciar a obra.
                         </div>
 
                     </div>
@@ -453,6 +464,18 @@
 
                         <button
                             class="button full-width"
+                            id="hire-helper"
+                            disabled
+                        >
+                            Contratar ajudante
+                        </button>
+
+                        <div id="helper-info" class="info-box">
+                            Contrate ajudantes para reduzir o tempo da construção após importar uma planta.
+                        </div>
+
+                        <button
+                            class="button full-width"
                             id="request-deadline-extension"
                             disabled
                         >
@@ -511,6 +534,10 @@
                         Importe uma planta para começar a construção.
                     </div>
 
+                    <div id="builder-learning-feedback" class="info-box learning-feedback">
+                        <strong>GPR:</strong> acompanhe o progresso e os recursos em relação ao plano.
+                    </div>
+
                 </div>
 
             </div>
@@ -562,6 +589,9 @@
                                 Aguardando validação.
                             </div>
                             <div id="client-review-results"></div>
+                            <div id="client-review-learning-feedback" class="info-box learning-feedback">
+                                A validação final compara a obra com os critérios acordados.
+                            </div>
                         </div>
 
                         <div class="panel">
@@ -624,6 +654,32 @@
             </div>
 
         </section>
+
+        <details class="panel learning-guide" open>
+            <summary>📚 Como o jogo aplica o MR-MPS-SW, REQ e GPR</summary>
+            <p>
+                O MR-MPS-SW é o modelo de referência para melhoria e avaliação da maturidade
+                dos processos de software. O jogo usa uma analogia simplificada: planejar,
+                executar, acompanhar, verificar resultados e usar o feedback para uma nova
+                iteração. Ele não implementa todos os processos ou níveis do modelo.
+            </p>
+            <div class="learning-grid">
+                <div class="info-box">
+                    <strong>MR-MPS-SW — melhoria de processo</strong>
+                    <p>O ciclo briefing → planta → construção → validação torna o processo visível. Uma solicitação de ajustes devolve evidências à equipe e permite corrigir a entrega.</p>
+                </div>
+                <div class="info-box">
+                    <strong>REQ — Engenharia de Requisitos</strong>
+                    <p>As necessidades do cliente viram critérios no briefing. A planta e a obra são verificadas contra eles; itens não atendidos bloqueiam a aprovação e podem gerar retrabalho.</p>
+                </div>
+                <div class="info-box">
+                    <strong>GPR — Gerência de Projetos</strong>
+                    <p>Orçamento, prazo, materiais e progresso são acompanhados. A extensão troca orçamento por prazo; a aceleração troca custo por tempo.</p>
+                </div>
+            </div>
+            <p class="hint">A mecânica principal é planejar e construir, não responder a um quiz. Observe as mensagens de feedback em cada etapa para relacionar suas decisões às consequências.</p>
+            <p class="hint">Referência: <a href="https://mpsbr.softex.br/modelos/" target="_blank" rel="noopener noreferrer">SOFTEX — Modelos de referência MPS</a>.</p>
+        </details>
 
     </main>
 
