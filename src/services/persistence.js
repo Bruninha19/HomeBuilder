@@ -1,5 +1,7 @@
 // Arquivos JSON e salvamento automático no navegador
 const STORAGE_KEY = 'houseBuilder_v2';
+const LEGACY_PROJECT_KEY = 'houseBuilder_project';
+const LEGACY_CONSTRUCTION_KEY = 'houseBuilder_construction';
 
 export function downloadJSON(data, filename) {
     const blob = new Blob(
@@ -34,7 +36,29 @@ export function saveLocal(data) {
 
 export function loadLocal() {
     try {
-        return JSON.parse(localStorage.getItem(STORAGE_KEY));
+        const current = localStorage.getItem(STORAGE_KEY);
+
+        if (current) return JSON.parse(current);
+
+        const legacyProject = localStorage.getItem(LEGACY_PROJECT_KEY);
+        if (!legacyProject) return null;
+
+        const project = JSON.parse(legacyProject);
+        if (!project || typeof project !== 'object') {
+            throw new Error('O projeto legado salvo não é válido.');
+        }
+
+        const legacyConstruction = localStorage.getItem(LEGACY_CONSTRUCTION_KEY);
+        const migrated = {
+            project,
+            draft: project.floorPlan?.grid ?? null,
+            construction: legacyConstruction
+                ? JSON.parse(legacyConstruction)
+                : project.construction ?? null
+        };
+
+        saveLocal(migrated);
+        return migrated;
     } catch (error) {
         console.warn('Erro ao ler o salvamento:', error);
         return null;

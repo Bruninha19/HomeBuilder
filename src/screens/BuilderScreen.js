@@ -194,6 +194,38 @@ export class BuilderScreen {
             this.renderHUD();
         });
 
+        button('request-deadline-extension', () => {
+            if (this.work) {
+                notify('Aguarde a conclusão do elemento em construção antes de negociar o prazo.');
+                return;
+            }
+
+            this.stopAutomation();
+            const result = rules.requestDeadlineExtension(
+                state.construction,
+                state.project
+            );
+
+            if (!result.ok) {
+                notify(result.reason);
+                return;
+            }
+
+            persist();
+            this.renderHUD();
+            notify(`Prazo ampliado em ${result.terms.days} dias por $${result.terms.cost}.`);
+        });
+
+        button('fast-build-toggle', () => {
+            this.stopAutomation();
+            state.construction.fastMode = !state.construction.fastMode;
+            persist();
+            this.renderHUD();
+            notify(state.construction.fastMode
+                ? 'Aceleração ativada para os próximos elementos.'
+                : 'Aceleração desativada.');
+        });
+
         button('export-construction', () => {
             exportProject(state.project, 'obra', state.construction);
             notify('Progresso exportado!');
@@ -280,7 +312,8 @@ export class BuilderScreen {
             built: this.built,
             player,
             depot: this.depot,
-            target
+            target,
+            accelerated: state.construction.fastMode
         });
     }
 
@@ -327,20 +360,27 @@ export class BuilderScreen {
         }
 
         const type = rules.typeAt(this.grid, target);
+        const accelerated = state.construction.fastMode;
 
         this.faceCell(target);
-        this.work = { target, elapsed: 0, duration: type.days * BUILDER_CONFIG.workMs };
+        this.work = {
+            target,
+            accelerated,
+            elapsed: 0,
+            duration: type.days * BUILDER_CONFIG.workMs * (accelerated ? 0.5 : 1)
+        };
         this.say(`Construindo ${type.name.toLowerCase()}...`);
 
         return true;
     }
 
     finishWork() {
-        const { target } = this.work;
+        const { target, accelerated } = this.work;
         this.work = null;
 
-        rules.applyBuild(this.grid, state.construction, target);
+        rules.applyBuild(this.grid, state.construction, target, accelerated);
         this.built.add(target);
+        delete state.project.clientReview;
 
         const left = rules.pendingCells(this.grid, this.built).length;
         state.project.project.status = left ? 'construction-in-progress' : 'built';
@@ -373,7 +413,7 @@ export class BuilderScreen {
 
             const type = rules.typeAt(this.grid, target);
 
-            if (construction.money < type.cost) continue;
+            if (construction.money < rules.buildCost(type, construction.fastMode)) continue;
 
             if (construction.bag < type.materials) {
                 needMaterials ||= construction.bag + construction.stock >= type.materials;
@@ -492,23 +532,52 @@ export class BuilderScreen {
         byId('construction-progress').style.width = `${percentage}%`;
         byId('progress-label').textContent = `${percentage}% concluído (${done}/${total})`;
         byId('build-all').textContent = this.auto ? 'Parar ajudante' : 'Ajudante automático';
+        this.renderClientFeedback();
 
         const status = byId('builder-status');
         const info = byId('construction-info');
+        const extensionButton = byId('request-deadline-extension');
+        const fastBuildButton = byId('fast-build-toggle');
 
         if (!this.ready) {
             status.textContent = 'Aguardando planta';
             info.textContent = 'Importe uma planta para começar.';
+            byId('construction-options-info').textContent =
+                'Importe uma planta para negociar o prazo ou acelerar a construção.';
+            extensionButton.disabled = true;
+            extensionButton.textContent = 'Solicitar extensão de prazo';
+            fastBuildButton.disabled = true;
+            fastBuildButton.textContent = 'Ativar aceleração';
             this.say('Importe uma planta ou conclua uma no arquiteto.');
             return;
         }
+
+        const extensionTerms = rules.deadlineExtensionTerms(state.project);
+        const effectiveDeadline = state.project.client.deadline
+            + construction.deadlineExtension;
+        const optionsInfo = byId('construction-options-info');
+        extensionButton.disabled = construction.extensionUsed;
+        extensionButton.textContent = construction.extensionUsed
+            ? `Extensão solicitada (+${construction.deadlineExtension} dias)`
+            : `Solicitar +${extensionTerms.days} dias ($${extensionTerms.cost})`;
+        fastBuildButton.disabled = false;
+        fastBuildButton.textContent = construction.fastMode
+            ? 'Desativar aceleração'
+            : 'Acelerar próximos elementos (+50% custo, metade do tempo)';
+        optionsInfo.textContent = construction.extensionUsed
+            ? `Extensão de ${construction.deadlineExtension} dias usada por $${construction.extensionCost}. A aceleração custa 50% a mais por elemento e reduz seu tempo pela metade.`
+            : `Uma extensão de ${extensionTerms.days} dias custa $${extensionTerms.cost}. A aceleração custa 50% a mais por elemento e reduz seu tempo pela metade.`;
 
         status.textContent = total && done === total
             ? 'Concluída'
             : this.auto ? 'Ajudante trabalhando' : 'Em obra';
 
         const { project, client } = state.project;
-        const needed = rules.requiredResources(this.grid, this.built);
+        const needed = rules.requiredResources(
+            this.grid,
+            this.built,
+            construction.fastMode
+        );
         const lacking = needed.money > construction.money
             || needed.materials > construction.bag + construction.stock;
 
@@ -516,11 +585,37 @@ export class BuilderScreen {
             <strong>${escapeHTML(project.name)}</strong><br>
             Estoque no depósito: ${construction.stock}<br>
             Falta: $${needed.money} e ${needed.materials} materiais<br>
-            Prazo: ${client.deadline} dias<br>
-            ${days > client.deadline
+            Prazo: ${effectiveDeadline} dias
+            ${construction.extensionUsed
+                ? `(original: ${client.deadline} + ${construction.deadlineExtension} negociados)`
+                : '(original)'}<br>
+            ${construction.fastMode
+                ? '<span class="warning">Aceleração ativa: +50% no custo dos próximos elementos.</span><br>'
+                : ''}
+            ${construction.acceleratedTiles
+                ? `Elementos acelerados: ${construction.acceleratedTiles}<br>`
+                : ''}
+            ${days > effectiveDeadline
                 ? '<span class="bad">Prazo ultrapassado!</span>'
                 : '<span class="good">Dentro do prazo</span>'}
             ${lacking ? '<br><span class="warning">Recursos não bastam para a planta toda.</span>' : ''}
         `;
+    }
+
+    renderClientFeedback() {
+        const feedback = byId('client-feedback');
+        const review = state.project?.clientReview;
+
+        if (!review) {
+            feedback.textContent = '';
+            feedback.classList.add('hidden');
+            return;
+        }
+
+        const decision = review.decision === 'approved'
+            ? 'Obra aprovada pelo cliente.'
+            : 'Ajustes solicitados pelo cliente.';
+        feedback.textContent = `${decision} ${review.notes || 'Consulte a resposta do cliente no JSON importado.'}`;
+        feedback.classList.remove('hidden');
     }
 }

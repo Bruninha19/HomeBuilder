@@ -2,6 +2,7 @@ import { GAME_CONFIG, TILE_TYPES, ROOM_TYPES, REQUIREMENTS } from '../config/gam
 
 const { width, height } = GAME_CONFIG;
 const NEIGHBORS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+const AREA_TYPES = new Set(['floor', 'garden', ...ROOM_TYPES]);
 
 export function createEmptyGrid() {
     return Array.from({ length: height }, () => Array(width).fill(null));
@@ -66,15 +67,25 @@ export function validateRequirements(grid, requirements) {
     return Object.entries(REQUIREMENTS).map(([key, label]) => {
         const actual = key === 'window'
             ? grid.flat().filter(cell => cell?.type === key).length
-            : rooms.filter(room => room.type === key).length;
+            : key === 'area'
+                ? grid.flat().filter(cell => AREA_TYPES.has(cell?.type)).length
+                : rooms.filter(room => room.type === key).length;
 
-        const required = requirements[key] || 0;
+        const required = Number(requirements[key]) || 0;
+        const areaWithinLimit = key !== 'area' || required === 0
+            || actual <= Math.min(GAME_CONFIG.maxArea, Math.ceil(required * 1.25));
 
-        return { key, label, actual, required, valid: actual >= required };
+        return {
+            key,
+            label,
+            actual,
+            required,
+            valid: actual >= required && areaWithinLimit
+        };
     });
 }
 
-export function buildFloorPlan(grid) {
+export function buildFloorPlan(grid, floors = 1) {
     const layers = { floor: [], walls: [], objects: [], areas: [] };
 
     grid.forEach((row, y) => row.forEach((cell, x) => {
@@ -92,6 +103,7 @@ export function buildFloorPlan(grid) {
         width,
         height,
         tileSize: GAME_CONFIG.tileSize,
+        floors,
         grid: sanitizeGrid(grid),
         layers,
         rooms: findRooms(grid),
