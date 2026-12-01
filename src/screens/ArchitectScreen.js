@@ -146,9 +146,6 @@ export class ArchitectScreen {
     }
 
     refresh() {
-        // Um projeto restaurado do salvamento local já foi importado antes;
-        // manter a planta visível após recarregar a página ou o app.
-        if (state.project) this.hasImportedProject = true;
         this.renderBrief();
         this.renderPlan();
     }
@@ -203,8 +200,8 @@ export class ArchitectScreen {
         element.innerHTML = results.map(result => `
             <div class="requirement">
                 <span>${result.label}</span>
-                <span class="${((!['area', 'window'].includes(result.key) || result.key === 'area') && result.actual > result.required && result.valid) ? 'warning' : result.valid ? 'good' : 'bad'}">
-                    ${result.actual}/${result.required} ${result.valid ? '✓' : '✗'}
+                <span class="${result.actual > result.required ? 'warning' : result.valid ? 'good' : 'bad'}">
+                    ${result.actual}/${result.required} ${result.actual > result.required ? '' : result.valid ? '&#10003;' : '&#10007;'}
                 </span>
             </div>
         `).join('') + `<hr><strong>${Math.round(done / results.length * 100)}% dos requisitos atendidos</strong>`;

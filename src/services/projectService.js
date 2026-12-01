@@ -34,7 +34,10 @@ function parseFloorCount(value) {
 
 function parseRequirements(source = {}) {
     return Object.fromEntries(
-        Object.keys(REQUIREMENTS).map(key => [key, toNumber(source[key])])
+        Object.keys(REQUIREMENTS).map(key => [
+            key,
+            Math.min(toNumber(source[key]), ['kitchen', 'garage'].includes(key) ? 1 : Infinity)
+        ])
     );
 }
 

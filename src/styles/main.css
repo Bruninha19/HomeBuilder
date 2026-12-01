@@ -630,10 +630,6 @@ canvas {
     color: var(--yellow);
 }
 
-.requirement .warning::before {
-    content: "⚠ ";
-}
-
 /* =========================================
    CONSTRUCTION RESOURCES
 ========================================= */

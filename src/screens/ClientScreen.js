@@ -39,8 +39,8 @@ export class ClientScreen {
         byId('req-bedroom').value = integer(1, 5);
         byId('req-bathroom').value = integer(1, 3);
         byId('req-living').value = integer(1, 2);
-        byId('req-kitchen').value = integer(1, 2);
-        byId('req-garage').value = integer(0, 2);
+        byId('req-kitchen').value = 1;
+        byId('req-garage').value = integer(0, 1);
         byId('req-window').value = integer(4, 12);
         byId('req-area').value = integer(120, 420);
         byId('project-floors').value = Math.random() < 0.45 ? 2 : 1;
