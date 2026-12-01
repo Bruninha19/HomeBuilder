@@ -3,6 +3,7 @@ import { GAME_CONFIG, TILE_TYPES, ROOM_TYPES, REQUIREMENTS } from '../config/gam
 const { width, height } = GAME_CONFIG;
 const NEIGHBORS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 const AREA_TYPES = new Set(['floor', 'wall', 'garden', ...ROOM_TYPES]);
+const MAX_ROOM_COUNTS = { kitchen: 1, garage: 1 };
 
 export function createEmptyGrid() {
     return Array.from({ length: height }, () => Array(width).fill(null));
@@ -72,6 +73,8 @@ export function validateRequirements(grid, requirements) {
                 : rooms.filter(room => room.type === key).length;
 
         const required = Number(requirements[key]) || 0;
+        const roomCountWithinLimit = !Object.hasOwn(MAX_ROOM_COUNTS, key)
+            || actual <= MAX_ROOM_COUNTS[key];
         const areaWithinLimit = key !== 'area' || required === 0
             || actual <= Math.min(GAME_CONFIG.maxArea, Math.ceil(required * 1.25));
 
@@ -80,7 +83,7 @@ export function validateRequirements(grid, requirements) {
             label,
             actual,
             required,
-            valid: actual >= required && areaWithinLimit
+            valid: actual >= required && areaWithinLimit && roomCountWithinLimit
         };
     });
 }
