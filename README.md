@@ -44,17 +44,19 @@ Objetivo: manter o desenvolvimento organizado, facilitar a colaboração entre o
 
 ## Como executar e jogar
 
-Inicie um servidor local na pasta `jogo`:
+Instale as dependências na raiz do projeto e inicie o servidor de desenvolvimento:
 
 ```powershell
-py -3.9 -m http.server 8000 --directory ".\jogo"
+npm install
+npm run dev
 ```
 
-Abra `http://localhost:8000` no navegador. O fluxo do jogo é:
+Abra o endereço exibido pelo Vite, normalmente `http://localhost:5173/`. Para gerar a versão de produção, use `npm run build`.
 
-1. Gere um cliente aleatório e crie o briefing.
-2. Importe o briefing no Arquiteto, desenhe a planta e exporte o JSON.
-3. Importe a planta no Construtor e conclua todos os elementos.
-4. Envie a obra para validação e passe o JSON exportado ao cliente.
-5. Na etapa **Validação do cliente**, importe o JSON recebido. O cliente pode aprovar a obra quando todos os requisitos, o orçamento e o prazo forem atendidos, ou solicitar ajustes.
-6. Exporte a resposta do cliente em JSON e devolva-a ao construtor.
+O fluxo do jogo é:
+
+1. Edite o briefing ou gere um cliente aleatório e exporte o JSON.
+2. Importe o briefing no Arquiteto, desenhe a planta e confira os requisitos de cômodos e área antes de exportar.
+3. Importe a planta no Construtor e construa os elementos. É possível pedir uma única extensão de 25% do prazo por 5% do orçamento original ou acelerar os próximos elementos, pagando 50% a mais e reduzindo o tempo de construção pela metade.
+4. Exporte a obra e importe o JSON em **Validação do cliente**. A aprovação só fica disponível quando a construção estiver completa e os requisitos, orçamento e prazo forem atendidos; caso contrário, solicite ajustes.
+5. Exporte a resposta do cliente e importe-a no Construtor para consultar a decisão e as observações.
