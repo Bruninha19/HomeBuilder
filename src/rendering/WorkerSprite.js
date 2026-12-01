@@ -6,14 +6,15 @@ const center = value => (value + 0.5) * tileSize;
 
 // Personagem (tem que trocar por um Sprite quando tiver a foto)
 export class WorkerSprite {
-    constructor() {
+    constructor(shirtColor = 0xe8752a) {
         this.container = new Container();
         this.body = new Graphics();
         this.arrow = new Graphics();
+        this.progress = new Graphics();
         this.target = { x: 0, y: 0 };
 
         this.body
-            .rect(-6, 0, 12, 9).fill(0xe8752a)  
+            .rect(-6, 0, 12, 9).fill(shirtColor)
             .rect(-5, -6, 10, 7).fill(0xf0c29a) 
             .rect(-7, -10, 14, 5).fill(0xffd23f)
             .rect(-3, -4, 2, 2).fill(0x222222)
@@ -21,7 +22,8 @@ export class WorkerSprite {
 
         this.arrow.poly([14, 0, 9, -4, 9, 4]).fill(0xffff88);
 
-        this.container.addChild(this.body, this.arrow);
+        this.progress.visible = false;
+        this.container.addChild(this.body, this.arrow, this.progress);
     }
 
     place(x, y) {
@@ -35,6 +37,23 @@ export class WorkerSprite {
 
     face(dx, dy) {
         this.arrow.rotation = Math.atan2(dy, dx);
+    }
+
+    setWorkProgress(ratio) {
+        this.progress.clear();
+
+        if (ratio === null) {
+            this.progress.visible = false;
+            return;
+        }
+
+        const progress = Math.max(0, Math.min(1, ratio));
+        this.progress.visible = true;
+        this.progress
+            .rect(-8, -16, 16, 3)
+            .fill(0x101722)
+            .rect(-7, -15, 14 * progress, 1)
+            .fill(0xffd23f);
     }
 
     update(deltaMS) {

@@ -3,14 +3,17 @@ import { test } from 'node:test';
 import { createEmptyGrid, buildFloorPlan, validateRequirements } from '../src/core/planRules.js';
 import {
     applyBuild,
+    applyHelperBuild,
     buildCost,
     checkBuild,
     createConstruction,
     deadlineExtensionTerms,
+    hireHelper,
+    refillHelperBag,
     requestDeadlineExtension
 } from '../src/core/constructionRules.js';
 import { prepareClientReview } from '../src/services/clientReviewService.js';
-import { createProject, parseProject } from '../src/services/projectService.js';
+import { createProject, parseConstruction, parseProject } from '../src/services/projectService.js';
 import { loadLocal } from '../src/services/persistence.js';
 
 test('briefing keeps area, floors and Brazilian-formatted budgets', () => {
@@ -97,6 +100,92 @@ test('accelerated construction costs 50% more and halves effort', () => {
     assert.equal(construction.money, 0);
     assert.equal(construction.effort, 1);
     assert.equal(construction.acceleratedTiles, 1);
+});
+
+test('hiring helpers trades budget for faster construction and enforces the team limit', () => {
+    const project = { client: { budget: 10000 } };
+    const construction = createConstruction(project.client.budget);
+
+    assert.equal(hireHelper(construction, project).ok, true);
+    assert.equal(construction.money, 9750);
+    assert.equal(construction.helpers, 1);
+
+    const grid = createEmptyGrid();
+    grid[0][0] = { type: 'wall', rotation: 0 };
+    construction.bag = 3;
+    applyBuild(grid, construction, 0);
+    assert.equal(construction.effort, 1);
+
+    assert.equal(hireHelper(construction, project).ok, true);
+    assert.equal(hireHelper(construction, project).ok, true);
+    assert.equal(construction.helpers, 3);
+    assert.equal(hireHelper(construction, project).ok, false);
+});
+
+test('hiring a helper fails without enough money', () => {
+    const project = { client: { budget: 10000 } };
+    const construction = createConstruction(project.client.budget);
+    construction.money = 249;
+
+    const result = hireHelper(construction, project);
+
+    assert.equal(result.ok, false);
+    assert.match(result.reason, /custa \$250/);
+    assert.equal(construction.helpers, 0);
+    assert.equal(construction.money, 249);
+});
+
+test('hired helpers can build automatically using project funds and materials', () => {
+    const grid = createEmptyGrid();
+    grid[0][0] = { type: 'floor', rotation: 0 };
+    const construction = createConstruction(5000);
+    construction.helpers = 1;
+    construction.helperBags = [1];
+    const built = new Set();
+
+    const result = applyHelperBuild(grid, construction, built, 1, 1, 0, 0);
+
+    assert.equal(result.ok, true);
+    assert.deepEqual([...built], [0]);
+    assert.deepEqual(construction.built, [0]);
+    assert.equal(construction.money, 4950);
+    assert.equal(construction.stock, 50);
+    assert.deepEqual(construction.helperBags, [0]);
+    assert.equal(construction.bag, 0);
+    assert.equal(construction.effort, 0.5);
+});
+
+test('each helper refills its own backpack while preserving reserved stock', () => {
+    const construction = createConstruction(10000);
+    construction.helpers = 2;
+    construction.helperBags = [0, 5];
+    construction.stock = 10;
+
+    const amount = refillHelperBag(construction, 0, 3);
+
+    assert.equal(amount, 7);
+    assert.deepEqual(construction.helperBags, [7, 5]);
+    assert.equal(construction.stock, 3);
+});
+
+test('helper backpacks are initialized and bounded when loading saved projects', () => {
+    const project = {
+        client: { budget: 10000 },
+        floorPlan: { grid: createEmptyGrid() }
+    };
+
+    assert.deepEqual(
+        parseConstruction({ helpers: 1 }, project).helperBags,
+        [0]
+    );
+
+    const loaded = parseConstruction({
+        helpers: 4,
+        helperBags: [30, 2, 1, 1]
+    }, project);
+
+    assert.equal(loaded.helpers, 3);
+    assert.deepEqual(loaded.helperBags, [20, 2, 1]);
 });
 
 test('client can approve a complete project and not an incomplete one', () => {

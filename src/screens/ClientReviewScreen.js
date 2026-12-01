@@ -78,6 +78,9 @@ export class ClientReviewScreen {
         byId('client-review-status').textContent = results.approved
             ? 'Todos os critérios foram atendidos. A obra pode ser aprovada.'
             : 'Há critérios pendentes. Solicite ajustes para continuar.';
+        byId('client-review-learning-feedback').textContent = results.approved
+            ? 'MR-MPS-SW: a verificação comparou o resultado com critérios definidos. Registre a aprovação para concluir este ciclo.'
+            : `MR-MPS-SW e REQ: a validação encontrou pendências (${this.pendingChecks().join(', ')}). Registre o feedback para orientar a correção e uma nova verificação.`;
         byId('client-review-notes').value = this.review.previousReview?.notes || '';
         byId('approve-construction').disabled = !results.approved;
         byId('request-construction-changes').disabled = false;
@@ -95,6 +98,19 @@ export class ClientReviewScreen {
         ].join('\n');
 
         this.drawPlan();
+    }
+
+    pendingChecks() {
+        const { results } = this.review;
+        const pending = results.requirements
+            .filter(result => !result.valid)
+            .map(result => result.label);
+
+        if (!results.floorsMatch) pending.push('número de andares');
+        if (!results.completed) pending.push('obra incompleta');
+        if (!results.withinBudget) pending.push('orçamento');
+        if (!results.withinDeadline) pending.push('prazo');
+        return pending;
     }
 
     resultRow(label, value, valid) {
@@ -159,6 +175,9 @@ export class ClientReviewScreen {
         byId('client-review-status').textContent = decision === 'approved'
             ? 'Decisão registrada: obra aprovada.'
             : 'Decisão registrada: ajustes solicitados.';
+        byId('client-review-learning-feedback').textContent = decision === 'approved'
+            ? 'MR-MPS-SW: os critérios foram verificados e o aceite encerra esta rodada do processo.'
+            : 'Melhoria de processo: a resposta registra as pendências para orientar o retrabalho e a próxima validação.';
         byId('export-client-review').classList.remove('hidden');
     }
 
@@ -166,7 +185,10 @@ export class ClientReviewScreen {
         if (!this.review?.decision) return;
 
         const { project, construction, results, decision } = this.review;
-        const notes = byId('client-review-notes').value.trim();
+        const notes = byId('client-review-notes').value.trim()
+            || (decision === 'changes-requested'
+                ? `Pendências na validação: ${this.pendingChecks().join(', ') || 'revisar os ajustes acordados com o cliente'}.`
+                : '');
         const response = {
             ...project,
             project: {
