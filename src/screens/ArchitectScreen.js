@@ -144,7 +144,8 @@ export class ArchitectScreen {
             <strong>${escapeHTML(project.name)}</strong><br>
             Estilo: ${escapeHTML(client.style)}<br>
             Orçamento: $${client.budget}<br>
-            Prazo: ${client.deadline} dias
+            Prazo: ${client.deadline} dias<br>
+            Andares: ${client.floors}
             <hr>
             ${Object.entries(REQUIREMENTS)
                 .map(([key, label]) => `${label}: ${client.requirements[key]}`)

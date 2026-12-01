@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8F%A0%3C/text%3E%3C/svg%3E">
     <title>House Builder</title>
 
 </head>
@@ -68,21 +68,33 @@
                             type="text"
                             id="project-name"
                             value="Casa dos Sonhos"
-                            readonly
+                            required
                         >
                     </div>
 
+<<<<<<< HEAD
+                   <div class="form-group">
+                       <label for="project-budget">
+                           Orçamento disponível
+=======
                     <div class="form-group">
                         <label for="project-budget">
-                            Orçamento disponível
+                            Orçamento disponível (R$)
+>>>>>>> e366a4e0a4eaba130f571c0e36503deb840cebcc
                         </label>
 
                         <input
-                            type="number"
+                            type="text"
                             id="project-budget"
+<<<<<<< HEAD
+                            value="R$ 50.000,00"
+                            readonly
+=======
                             value="50000"
                             min="1000"
-                            readonly
+                            required
+                            step="1"
+>>>>>>> e366a4e0a4eaba130f571c0e36503deb840cebcc
                         >
                     </div>
 
@@ -91,7 +103,7 @@
                             Estilo arquitetônico
                         </label>
 
-                        <select id="project-style" disabled>
+                        <select id="project-style" required>
                             <option value="modern">Moderno</option>
                             <option value="classic">Clássico</option>
                             <option value="rustic">Rústico</option>
@@ -110,7 +122,8 @@
                             id="project-deadline"
                             value="30"
                             min="1"
-                            readonly
+                            required
+                            step="1"
                         >
                     </div>
 
@@ -124,35 +137,47 @@
 
                     <div class="form-group">
                         <label for="req-bedroom">Quartos</label>
-                        <input type="number" id="req-bedroom" value="2" min="0" readonly>
+                        <input type="number" id="req-bedroom" value="2" min="0" required>
                     </div>
 
                     <div class="form-group">
                         <label for="req-bathroom">Banheiros</label>
-                        <input type="number" id="req-bathroom" value="1" min="0" readonly>
+                        <input type="number" id="req-bathroom" value="1" min="0" required>
                     </div>
 
                     <div class="form-group">
                         <label for="req-living">Salas</label>
-                        <input type="number" id="req-living" value="1" min="0" readonly>
+                        <input type="number" id="req-living" value="1" min="0" required>
                     </div>
 
                     <div class="form-group">
                         <label for="req-kitchen">Cozinhas</label>
-                        <input type="number" id="req-kitchen" value="1" min="0" readonly>
+                        <input type="number" id="req-kitchen" value="1" min="0" required>
                     </div>
 
                     <div class="form-group">
                         <label for="req-garage">Garagens</label>
-                        <input type="number" id="req-garage" value="1" min="0" readonly>
+                        <input type="number" id="req-garage" value="1" min="0" required>
                     </div>
 
                     <div class="form-group">
                         <label for="req-window">Janelas mínimas</label>
-                        <input type="number" id="req-window" value="4" min="0" readonly>
+                        <input type="number" id="req-window" value="4" min="0" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="req-area">Área desejada (m²)</label>
+                        <input type="number" id="req-area" value="200" min="1" max="600" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="project-floors">Número de andares</label>
+                        <input type="number" id="project-floors" value="1" min="1" max="2" step="1" required>
                     </div>
 
                 </div>
+
+                <p class="hint">Cada tile de piso, cômodo (banheiro, sala, quarto, garagem ou cozinha) ou jardim representa 1 m² na planta 2D. O projeto registra até dois andares; a área pode exceder a desejada em até 25%.</p>
 
                 <div class="form-group">
                     <label for="project-notes">
@@ -162,7 +187,6 @@
                     <textarea
                         id="project-notes"
                         placeholder="Descreva outros detalhes que você deseja na casa..."
-                        readonly
                     ></textarea>
                 </div>
 
@@ -413,8 +437,10 @@
                             accept=".json,application/json"
                         >
 
+                        <div id="client-feedback" class="info-box hidden"></div>
+
                         <p class="hint">
-                            Importe o JSON exportado pelo arquiteto.
+                            Importe a planta do arquiteto ou a resposta do cliente.
                         </p>
 
                     </div>
@@ -437,6 +463,26 @@
                         >
                             Ajudante automático
                         </button>
+
+                        <button
+                            class="button full-width"
+                            id="request-deadline-extension"
+                            disabled
+                        >
+                            Solicitar extensão de prazo
+                        </button>
+
+                        <button
+                            class="button full-width"
+                            id="fast-build-toggle"
+                            disabled
+                        >
+                            Ativar aceleração
+                        </button>
+
+                        <div id="construction-options-info" class="info-box">
+                            Importe uma planta para negociar o prazo ou acelerar a construção.
+                        </div>
 
                         <button
                             class="button full-width"

@@ -4,7 +4,33 @@ import { sanitizeGrid } from '../core/planRules.js';
 import { createConstruction, daysFrom, planCells } from '../core/constructionRules.js';
 import { downloadJSON } from './persistence.js';
 
-const toNumber = value => Math.max(0, Number(value) || 0);
+const toNumber = value => {
+    const number = Number(value);
+    return Number.isFinite(number) ? Math.max(0, number) : 0;
+};
+
+function parseBudget(value) {
+    if (typeof value !== 'string') return toNumber(value);
+
+    const normalized = value.trim().replace(/^R\$\s*/i, '').replace(/\s/g, '');
+    const brazilianAmount = normalized.includes(',')
+        ? normalized.replace(/\./g, '').replace(',', '.')
+        : /^\d{1,3}(?:\.\d{3})+$/.test(normalized)
+            ? normalized.replace(/\./g, '')
+            : normalized;
+
+    return toNumber(brazilianAmount);
+}
+
+function parseFloorCount(value) {
+    const floors = Number(value);
+
+    if (!Number.isInteger(floors) || floors < 1 || floors > GAME_CONFIG.maxFloors) {
+        throw new Error(`A quantidade de andares deve estar entre 1 e ${GAME_CONFIG.maxFloors}.`);
+    }
+
+    return floors;
+}
 
 function parseRequirements(source = {}) {
     return Object.fromEntries(
@@ -12,7 +38,15 @@ function parseRequirements(source = {}) {
     );
 }
 
-export function createProject({ name, budget, deadline, style, notes, requirements }) {
+export function createProject({
+    name,
+    budget,
+    deadline,
+    style,
+    notes,
+    requirements,
+    floors = 1
+}) {
     return {
         version: 2,
         game: 'House Builder',
@@ -23,10 +57,11 @@ export function createProject({ name, budget, deadline, style, notes, requiremen
             createdAt: new Date().toISOString()
         },
         client: {
-            budget: toNumber(budget),
+            budget: parseBudget(budget),
             deadline: toNumber(deadline),
             style,
             notes,
+            floors: parseFloorCount(floors),
             requirements: parseRequirements(requirements)
         },
         floorPlan: null,
@@ -40,6 +75,7 @@ export function parseProject(data) {
     }
 
     const plan = data.floorPlan;
+    const floors = parseFloorCount(data.client.floors ?? plan?.floors ?? 1);
 
     if (plan && (
         plan.width !== GAME_CONFIG.width ||
@@ -49,18 +85,23 @@ export function parseProject(data) {
         throw new Error('Dimensões da planta incompatíveis.');
     }
 
+    const planFloors = plan ? parseFloorCount(plan.floors ?? floors) : null;
+
     return {
         ...data,
         project: { ...data.project, name: String(data.project.name || 'Nova Casa') },
         client: {
             ...data.client,
-            budget: toNumber(data.client.budget),
+            budget: parseBudget(data.client.budget),
             deadline: toNumber(data.client.deadline),
             style: String(data.client.style || ''),
             notes: String(data.client.notes || ''),
+            floors,
             requirements: parseRequirements(data.client.requirements)
         },
-        floorPlan: plan ? { ...plan, grid: sanitizeGrid(plan.grid) } : null,
+        floorPlan: plan
+            ? { ...plan, floors: planFloors, grid: sanitizeGrid(plan.grid) }
+            : null,
         construction: null // o andamento fica em state.construction
     };
 }
@@ -71,14 +112,23 @@ export function parseConstruction(saved, project) {
     if (!saved) return fresh;
 
     const valid = new Set(planCells(project.floorPlan.grid));
+    const savedEffort = saved.effort === undefined
+        ? toNumber(saved.days) * 10
+        : toNumber(saved.effort);
 
     return {
         money: toNumber(saved.money ?? fresh.money),
         stock: toNumber(saved.stock ?? saved.materials ?? fresh.stock),
         bag: toNumber(saved.bag),
-        effort: toNumber(saved.effort ?? saved.days),
-        built: [...new Set(saved.built)].filter(index => valid.has(index)),
-        completedAt: saved.completedAt ?? null
+        effort: savedEffort,
+        built: [...new Set(Array.isArray(saved.built) ? saved.built : [])]
+            .filter(index => Number.isInteger(index) && valid.has(index)),
+        completedAt: saved.completedAt ?? null,
+        deadlineExtension: toNumber(saved.deadlineExtension),
+        extensionUsed: saved.extensionUsed === true,
+        extensionCost: toNumber(saved.extensionCost),
+        fastMode: saved.fastMode === true,
+        acceleratedTiles: toNumber(saved.acceleratedTiles)
     };
 }
 

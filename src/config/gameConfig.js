@@ -2,6 +2,8 @@ export const GAME_CONFIG = {
     width: 30,
     height: 20,
     tileSize: 24,
+    maxArea: 600,
+    maxFloors: 2,
 
     canvasWidth: 720,
     canvasHeight: 480,
@@ -31,7 +33,8 @@ export const REQUIREMENTS = {
     living: 'Salas',
     kitchen: 'Cozinhas',
     garage: 'Garagens',
-    window: 'Janelas'
+    window: 'Janelas',
+    area: 'Área desejada (m²)'
 };
 
 export const BUILDER_CONFIG = {  //confs do boneco:

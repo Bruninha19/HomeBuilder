@@ -42,7 +42,10 @@ export function loadProject(data) {
 }
 
 export function completePlan() {
-    state.project.floorPlan = buildFloorPlan(state.draft);
+    state.project.floorPlan = buildFloorPlan(
+        state.draft,
+        state.project.client.floors
+    );
     state.project.project.status = 'designed';
     state.construction = createConstruction(state.project.client.budget);
 
@@ -60,7 +63,7 @@ export function restore() {
             loadProject({ ...saved.project, construction: saved.construction });
         }
 
-        state.draft = sanitizeGrid(saved.draft);
+        if (saved.draft) state.draft = sanitizeGrid(saved.draft);
         persist();
         emit();
     } catch (error) {
