@@ -1,10 +1,11 @@
 import { REQUIREMENTS } from '../config/gameConfig.js';
-import { state, subscribe, persist, completePlan } from '../core/gameState.js';
+import { state, subscribe, persist, completePlan, loadProject } from '../core/gameState.js';
 import { createEmptyGrid, validateRequirements } from '../core/planRules.js';
 import { exportProject } from '../services/projectService.js';
 import { PlanRenderer } from '../rendering/PlanRenderer.js';
 import { cellFromEvent } from '../rendering/createPixiApp.js';
-import { byId, escapeHTML, notify, bindImport } from '../ui/helpers.js';
+import { byId, escapeHTML, notify } from '../ui/helpers.js';
+import { readJSONFile } from '../services/persistence.js';
 
 export class ArchitectScreen {
     constructor(app) {
@@ -12,6 +13,7 @@ export class ArchitectScreen {
         this.tool = 'floor';
         this.rotation = 0;
         this.stroke = null;
+        this.hasImportedProject = false;
 
         app.stage.addChild(this.renderer.container);
 
@@ -24,6 +26,8 @@ export class ArchitectScreen {
 
     bindCanvas(app) {
         app.stage.on('pointerdown', event => {
+            if (!this.hasImportedProject) return;
+
             const cell = cellFromEvent(event);
 
             if (!cell) return;
@@ -84,20 +88,44 @@ export class ArchitectScreen {
         });
 
         byId('clear-plan').addEventListener('click', () => {
-            if (!confirm('Deseja apagar toda a planta?')) return;
+            byId('clear-plan-dialog').showModal();
+        });
 
+        byId('cancel-clear-plan').addEventListener('click', () => {
+            byId('clear-plan-dialog').close();
+        });
+
+        byId('confirm-clear-plan').addEventListener('click', () => {
             state.draft = createEmptyGrid();
             persist();
             this.renderPlan();
+            byId('clear-plan-dialog').close();
+            notify('Planta limpa.');
         });
 
         byId('save-plan').addEventListener('click', () => this.savePlan());
 
-        bindImport('architect-import');
+        byId('architect-import').addEventListener('change', async event => {
+            const input = event.target;
+            const file = input.files[0];
+
+            if (!file) return;
+
+            try {
+                loadProject(await readJSONFile(file));
+                this.hasImportedProject = true;
+                this.refresh();
+                notify('Projeto importado!');
+            } catch (error) {
+                alert(`Erro ao importar JSON: ${error.message}`);
+            } finally {
+                input.value = '';
+            }
+        });
     }
 
     savePlan() {
-        if (!state.project) {
+        if (!this.hasImportedProject || !state.project) {
             notify('Importe ou crie um briefing primeiro.');
             return;
         }
@@ -118,12 +146,15 @@ export class ArchitectScreen {
     }
 
     refresh() {
+        // Um projeto restaurado do salvamento local já foi importado antes;
+        // manter a planta visível após recarregar a página ou o app.
+        if (state.project) this.hasImportedProject = true;
         this.renderBrief();
         this.renderPlan();
     }
 
     renderPlan() {
-        this.renderer.draw(state.draft);
+        this.renderer.draw(this.hasImportedProject ? state.draft : createEmptyGrid());
         this.renderValidation();
     }
 
@@ -131,9 +162,9 @@ export class ArchitectScreen {
         const info = byId('brief-info');
         const status = byId('editor-status');
 
-        if (!state.project) {
-            info.textContent = 'Nenhum projeto carregado.';
-            status.textContent = 'Aguardando projeto';
+        if (!this.hasImportedProject || !state.project) {
+            info.textContent = 'Importe o briefing do cliente para começar.';
+            status.textContent = 'Aguardando importação';
             return;
         }
 
@@ -158,7 +189,7 @@ export class ArchitectScreen {
     renderValidation() {
         const element = byId('validation-results');
 
-        if (!state.project) {
+        if (!this.hasImportedProject || !state.project) {
             element.textContent = 'Importe um briefing para começar.';
             return;
         }
@@ -169,7 +200,7 @@ export class ArchitectScreen {
         element.innerHTML = results.map(result => `
             <div class="requirement">
                 <span>${result.label}</span>
-                <span class="${result.valid ? 'good' : 'bad'}">
+                <span class="${((!['area', 'window'].includes(result.key) || result.key === 'area') && result.actual > result.required && result.valid) ? 'warning' : result.valid ? 'good' : 'bad'}">
                     ${result.actual}/${result.required} ${result.valid ? '✓' : '✗'}
                 </span>
             </div>

@@ -1,7 +1,13 @@
 import { REQUIREMENTS } from '../config/gameConfig.js';
-import { loadProject, state } from '../core/gameState.js';
 import { createProject, exportProject } from '../services/projectService.js';
 import { byId, notify } from '../ui/helpers.js';
+
+function formatarOrcamento(valor) {
+    return Number(valor).toLocaleString('pt-BR', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+    });
+}
 
 export class ClientScreen {
     constructor() {
@@ -21,7 +27,7 @@ export class ClientScreen {
             'Casa dos Sonhos',
             'Lar Sustentável'
         ]);
-        byId('project-budget').value = integer(7, 24) * 5000;
+        byId('project-budget').value = formatarOrcamento(integer(7, 24) * 5000);
         byId('project-deadline').value = integer(20, 75);
         byId('project-style').value = choose([
             'modern',
@@ -76,8 +82,7 @@ export class ClientScreen {
             )
         });
 
-        loadProject(project);
-        exportProject(state.project, 'briefing');
+        exportProject(project, 'briefing');
         notify('Briefing criado e exportado!');
     }
 }

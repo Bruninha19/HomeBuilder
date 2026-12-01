@@ -1,12 +1,13 @@
 import { Graphics, Text, Container } from 'pixi.js';
 import { GAME_CONFIG, BUILDER_CONFIG } from '../config/gameConfig.js';
-import { state, subscribe, persist } from '../core/gameState.js';
+import { state, subscribe, persist, loadProject } from '../core/gameState.js';
 import * as rules from '../core/constructionRules.js';
 import { exportProject } from '../services/projectService.js';
 import { PlanRenderer } from '../rendering/PlanRenderer.js';
 import { WorkerSprite } from '../rendering/WorkerSprite.js';
 import { cellFromEvent } from '../rendering/createPixiApp.js';
-import { byId, escapeHTML, notify, bindImport } from '../ui/helpers.js';
+import { byId, escapeHTML, notify } from '../ui/helpers.js';
+import { readJSONFile } from '../services/persistence.js';
 
 const { tileSize } = GAME_CONFIG;
 
@@ -37,6 +38,8 @@ export class BuilderScreen {
         this.work = null;  // construção em andamento
         this.arrival = null;
         this.auto = false;
+        this.hasImportedProject = false;
+        this.importedProjectId = sessionStorage.getItem('houseBuilder_builderProject');
 
         this.bindKeyboard();
         this.bindControls(app);
@@ -67,7 +70,7 @@ export class BuilderScreen {
     }
 
     get ready() {
-        return Boolean(state.project?.floorPlan && state.construction);
+        return Boolean(this.hasImportedProject && state.project?.floorPlan && state.construction);
     }
 
     get grid() {
@@ -85,6 +88,9 @@ export class BuilderScreen {
     blocked = index => rules.isBlocked(this.grid, this.built, index);
 
     reset() {
+        if (state.project?.project?.id && state.project.project.id === this.importedProjectId) {
+            this.hasImportedProject = true;
+        }
         this.path = [];
         this.work = null;
         this.arrival = null;
@@ -231,7 +237,25 @@ export class BuilderScreen {
             notify('Progresso exportado!');
         });
 
-        bindImport('builder-import');
+        byId('builder-import').addEventListener('change', async event => {
+            const input = event.target;
+            const file = input.files[0];
+
+            if (!file) return;
+
+            try {
+                loadProject(await readJSONFile(file));
+                this.importedProjectId = state.project.project.id;
+                this.hasImportedProject = true;
+                sessionStorage.setItem('houseBuilder_builderProject', this.importedProjectId);
+                this.reset();
+                notify('Planta importada!');
+            } catch (error) {
+                alert(`Erro ao importar JSON: ${error.message}`);
+            } finally {
+                input.value = '';
+            }
+        });
     }
 
     stopAutomation() {

@@ -2,7 +2,7 @@ import { GAME_CONFIG, TILE_TYPES, ROOM_TYPES, REQUIREMENTS } from '../config/gam
 
 const { width, height } = GAME_CONFIG;
 const NEIGHBORS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
-const AREA_TYPES = new Set(['floor', 'garden', ...ROOM_TYPES]);
+const AREA_TYPES = new Set(['floor', 'wall', 'garden', ...ROOM_TYPES]);
 
 export function createEmptyGrid() {
     return Array.from({ length: height }, () => Array(width).fill(null));
