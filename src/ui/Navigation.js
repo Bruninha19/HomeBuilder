@@ -1,4 +1,6 @@
 export class Navigation {
+    static STORAGE_KEY = 'houseBuilder_activeScreen';
+
     constructor() {
         this.buttons = document.querySelectorAll(
             '[data-screen]'
@@ -9,6 +11,9 @@ export class Navigation {
         );
 
         this.initialize();
+        const savedScreen = sessionStorage.getItem(Navigation.STORAGE_KEY);
+        const hasScreen = savedScreen && document.getElementById(savedScreen);
+        this.showScreen(hasScreen ? savedScreen : 'client');
     }
 
     initialize() {
@@ -48,5 +53,6 @@ export class Navigation {
 
         selectedScreen.classList.remove('hidden');
         selectedButton.classList.add('active');
+        sessionStorage.setItem(Navigation.STORAGE_KEY, screenName);
     }
 }

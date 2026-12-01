@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8F%A0%3C/text%3E%3C/svg%3E">
     <title>House Builder</title>
 
 </head>
@@ -72,18 +72,16 @@
                         >
                     </div>
 
-                    <div class="form-group">
+                   <div class="form-group">
                         <label for="project-budget">
                             Orçamento disponível (R$)
                         </label>
 
                         <input
-                            type="number"
+                            type="text"
                             id="project-budget"
-                            value="50000"
-                            min="1000"
-                            required
-                            step="1"
+                            value="50.000,00"
+                            readonly
                         >
                     </div>
 
@@ -691,6 +689,16 @@
     </footer>
 
     <div id="toast" class="toast"></div>
+
+    <dialog id="clear-plan-dialog" class="confirm-dialog" aria-labelledby="clear-plan-title">
+        <div class="confirm-dialog-icon" aria-hidden="true">!</div>
+        <h2 id="clear-plan-title">Limpar a planta?</h2>
+        <p>Todos os elementos desenhados serão removidos. Essa ação não pode ser desfeita.</p>
+        <div class="confirm-dialog-actions">
+            <button id="cancel-clear-plan" type="button">Cancelar</button>
+            <button id="confirm-clear-plan" class="button danger" type="button">Sim, limpar planta</button>
+        </div>
+    </dialog>
 
     <script type="module" src="/src/main.js"></script>
 

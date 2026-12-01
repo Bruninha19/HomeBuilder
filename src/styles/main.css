@@ -202,6 +202,61 @@ button:active:not(:disabled) {
     border-color: #805050;
 }
 
+.confirm-dialog {
+    width: min(420px, calc(100% - 32px));
+    padding: 28px;
+    color: var(--text);
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, .55);
+    text-align: center;
+}
+
+.confirm-dialog::backdrop {
+    background: rgba(7, 11, 18, .72);
+    backdrop-filter: blur(3px);
+}
+
+.confirm-dialog-icon {
+    width: 44px;
+    height: 44px;
+    margin: 0 auto 16px;
+    display: grid;
+    place-items: center;
+    border: 1px solid #805050;
+    border-radius: 50%;
+    color: var(--red);
+    background: rgba(236, 133, 133, .1);
+    font-size: 24px;
+    font-weight: bold;
+}
+
+.confirm-dialog h2 {
+    margin-bottom: 8px;
+}
+
+.confirm-dialog p {
+    margin-bottom: 24px;
+    color: var(--muted);
+    line-height: 1.6;
+}
+
+.confirm-dialog-actions {
+    display: flex;
+    justify-content: center;
+    gap: 10px;
+}
+
+.confirm-dialog-actions .danger {
+    color: #ffdede;
+    background: #713c42;
+}
+
+.confirm-dialog-actions .danger:hover {
+    background: #8b464e;
+}
+
 .full-width {
     width: 100%;
     margin-bottom: 8px;
@@ -573,6 +628,10 @@ canvas {
 
 .warning {
     color: var(--yellow);
+}
+
+.requirement .warning::before {
+    content: "⚠ ";
 }
 
 /* =========================================
