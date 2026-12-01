@@ -1,5 +1,5 @@
 // Formato do JSON: criação, validação e exportação
-import { GAME_CONFIG, REQUIREMENTS } from '../config/gameConfig.js';
+import { GAME_CONFIG, REQUIREMENTS, BUILDER_CONFIG } from '../config/gameConfig.js';
 import { sanitizeGrid } from '../core/planRules.js';
 import { createConstruction, daysFrom, planCells } from '../core/constructionRules.js';
 import { downloadJSON } from './persistence.js';
@@ -115,6 +115,16 @@ export function parseConstruction(saved, project) {
     const savedEffort = saved.effort === undefined
         ? toNumber(saved.days) * 10
         : toNumber(saved.effort);
+    const helpers = Math.min(
+        BUILDER_CONFIG.maxHelpers,
+        Math.floor(toNumber(saved.helpers))
+    );
+    const helperBags = Array.from({ length: helpers }, (_, index) =>
+        Math.min(
+            BUILDER_CONFIG.bagCapacity,
+            Math.floor(toNumber(saved.helperBags?.[index]))
+        )
+    );
 
     return {
         money: toNumber(saved.money ?? fresh.money),
@@ -127,6 +137,8 @@ export function parseConstruction(saved, project) {
         deadlineExtension: toNumber(saved.deadlineExtension),
         extensionUsed: saved.extensionUsed === true,
         extensionCost: toNumber(saved.extensionCost),
+        helpers,
+        helperBags,
         fastMode: saved.fastMode === true,
         acceleratedTiles: toNumber(saved.acceleratedTiles)
     };

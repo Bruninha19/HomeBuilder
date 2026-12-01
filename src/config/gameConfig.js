@@ -42,5 +42,7 @@ export const BUILDER_CONFIG = {  //confs do boneco:
     budgetPerMaterial: 100,      // estoque do depósito = orçamento / este valor
     effortPerDay: 10,            // dias de trabalho para construir um quadrado
     stepMs: 130,                 // tempo entre passos
-    workMs: 300                  // tempo de animação por do quadrado construído
+    workMs: 300,                 // tempo de animação por do quadrado construído
+    maxHelpers: 3,
+    helperCostRate: 0.025
 };

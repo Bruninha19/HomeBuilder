@@ -495,6 +495,42 @@ canvas {
     overflow-wrap: anywhere;
 }
 
+.learning-feedback {
+    border-left: 3px solid var(--blue);
+}
+
+.learning-feedback strong,
+.learning-guide summary {
+    color: var(--blue);
+}
+
+.learning-guide {
+    margin-top: 18px;
+}
+
+.learning-guide summary {
+    cursor: pointer;
+    font-weight: bold;
+}
+
+.learning-guide[open] summary {
+    margin-bottom: 12px;
+}
+
+.learning-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+}
+
+.learning-grid .info-box {
+    margin-top: 0;
+}
+
+.learning-grid p {
+    margin: 8px 0 0;
+}
+
 #client-review-brief {
     white-space: pre-line;
 }
@@ -701,6 +737,10 @@ footer {
 }
 
 @media (max-width: 750px) {
+    .learning-grid {
+        grid-template-columns: 1fr;
+    }
+
 
     .topbar {
         padding: 14px;

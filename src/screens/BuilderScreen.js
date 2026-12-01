@@ -17,18 +17,31 @@ const DIRECTIONS = {
     ArrowRight: [1, 0], KeyD: [1, 0]
 };
 
+const createHelperState = () => ({
+    position: null,
+    path: [],
+    phase: 'idle',
+    cooldown: 0,
+    task: null,
+    workElapsed: 0,
+    workDuration: 0
+});
+
 export class BuilderScreen {
     constructor(app) {
         this.plan = new PlanRenderer();
         this.depotLayer = this.createDepot();
         this.cursor = new Graphics();
         this.worker = new WorkerSprite();
+        this.helperWorkers = [0x4a90d9, 0x55a86b, 0xb16bc3]
+            .map(color => new WorkerSprite(color));
 
         app.stage.addChild(
             this.plan.container,
             this.depotLayer,
             this.cursor,
-            this.worker.container
+            this.worker.container,
+            ...this.helperWorkers.map(worker => worker.container)
         );
 
         this.held = [];    // teclas de direção pressionadas
@@ -37,6 +50,11 @@ export class BuilderScreen {
         this.work = null;  // construção em andamento
         this.arrival = null;
         this.auto = false;
+        this.helperAgents = Array.from(
+            { length: BUILDER_CONFIG.maxHelpers },
+            createHelperState
+        );
+        this.helperScanCooldown = 0;
 
         this.bindKeyboard();
         this.bindControls(app);
@@ -89,12 +107,21 @@ export class BuilderScreen {
         this.work = null;
         this.arrival = null;
         this.auto = false;
+        this.helperAgents.forEach((helper, index) => {
+            this.helperAgents[index] = Object.assign(helper, createHelperState());
+        });
+        this.helperScanCooldown = 0;
         this.cursor.clear();
 
         this.depotLayer.visible = this.ready;
         this.worker.container.visible = this.ready;
+        this.helperWorkers.forEach(worker => {
+            worker.container.visible = false;
+            worker.setWorkProgress(null);
+        });
 
         if (!this.ready) {
+            this.depot = null;
             this.plan.draw([]);
             this.renderHUD();
             return;
@@ -110,6 +137,7 @@ export class BuilderScreen {
 
         this.worker.place(this.position.x, this.position.y);
         this.worker.face(...this.facing);
+        this.renderHelpers();
 
         this.plan.draw(this.grid, this.built);
         this.renderHUD();
@@ -192,6 +220,19 @@ export class BuilderScreen {
             this.stopAutomation();
             this.auto = enable;
             this.renderHUD();
+        });
+
+        button('hire-helper', () => {
+            const result = rules.hireHelper(state.construction, state.project);
+
+            if (!result.ok) {
+                notify(result.reason);
+                return;
+            }
+
+            persist();
+            this.renderHUD();
+            notify(`Ajudante contratado por $${result.terms.cost}. Ele vai ao depósito e construirá elementos automaticamente.`);
         });
 
         button('request-deadline-extension', () => {
@@ -306,6 +347,10 @@ export class BuilderScreen {
     }
 
     check(target, player = this.here) {
+        if (this.helperAgents.some(helper => helper.task?.target === target)) {
+            return { ok: false, reason: 'Um ajudante já está trabalhando nesse elemento.' };
+        }
+
         return rules.checkBuild({
             grid: this.grid,
             construction: state.construction,
@@ -341,11 +386,16 @@ export class BuilderScreen {
     }
 
     refill() {
-        const amount = rules.refillBag(state.construction);
+        const reservedStock = this.reservedHelperStock();
+        const amount = rules.refillBag(state.construction, reservedStock);
 
         this.say(amount
             ? `+${amount} materiais na mochila.`
-            : state.construction.stock ? 'A mochila já está cheia.' : 'O depósito está vazio!');
+            : state.construction.bag >= BUILDER_CONFIG.bagCapacity
+                ? 'A mochila já está cheia.'
+                : state.construction.stock > reservedStock
+                    ? 'Não há espaço suficiente na mochila.'
+                    : 'O estoque está vazio ou reservado para os ajudantes.');
 
         persist();
         this.renderHUD();
@@ -367,8 +417,11 @@ export class BuilderScreen {
             target,
             accelerated,
             elapsed: 0,
-            duration: type.days * BUILDER_CONFIG.workMs * (accelerated ? 0.5 : 1)
+            duration: type.days * BUILDER_CONFIG.workMs
+                * (accelerated ? 0.5 : 1)
+                / rules.workforceSize(state.construction)
         };
+        byId('hire-helper').disabled = true;
         this.say(`Construindo ${type.name.toLowerCase()}...`);
 
         return true;
@@ -401,12 +454,304 @@ export class BuilderScreen {
         this.renderHUD();
     }
 
+    findHelperTarget(helper, helperIndex) {
+        const { construction } = state;
+        const reserved = this.helperAgents
+            .map(agent => agent.task)
+            .filter(Boolean);
+        const reservedTargets = new Set(reserved.map(task => task.target));
+        let reservedMoney = reserved.reduce((sum, task) => sum + task.cost, 0);
+
+        if (this.work) {
+            reservedTargets.add(this.work.target);
+            reservedMoney += rules.buildCost(
+                rules.typeAt(this.grid, this.work.target),
+                this.work.accelerated
+            );
+        }
+
+        for (const target of rules.pendingCells(this.grid, this.built)) {
+            if (reservedTargets.has(target)) continue;
+
+            const type = rules.typeAt(this.grid, target);
+            const accelerated = construction.fastMode;
+            const cost = rules.buildCost(type, accelerated);
+            const materials = type.materials;
+            const helperBag = construction.helperBags[helperIndex] ?? 0;
+            const stockMaterials = Math.max(0, materials - helperBag);
+
+            if (construction.money - reservedMoney < cost) continue;
+            if (construction.stock - this.reservedHelperStock() < stockMaterials) continue;
+
+            const needsRefill = helperBag < materials;
+            const pathToDepot = needsRefill
+                ? rules.findPath(
+                    helper.position,
+                    index => index === this.depot,
+                    this.blocked
+                )
+                : null;
+            if (needsRefill && pathToDepot === null) continue;
+
+            const routeStart = needsRefill ? this.depot : helper.position;
+            const pathToTarget = rules.findPath(
+                routeStart,
+                index => rules.neighbors(target).includes(index),
+                this.blocked
+            );
+            if (pathToTarget === null) continue;
+
+            const result = rules.checkBuild({
+                grid: this.grid,
+                construction: {
+                    ...construction,
+                    money: construction.money - reservedMoney,
+                    bag: materials
+                },
+                built: this.built,
+                player: routeStart,
+                depot: this.depot,
+                target,
+                accelerated
+            });
+
+            if (!result.ok) continue;
+
+            return {
+                target,
+                accelerated,
+                cost,
+                materials,
+                stockMaterials,
+                needsRefill,
+                pathToDepot,
+                pathToTarget,
+                type
+            };
+        }
+
+        return null;
+    }
+
+    reservedHelperStock(excludeIndex = -1) {
+        const helperReservations = this.helperAgents.reduce((total, helper, index) =>
+            total + (index !== excludeIndex ? helper.task?.stockMaterials ?? 0 : 0),
+        0);
+        const playerMaterials = this.work
+            ? rules.typeAt(this.grid, this.work.target).materials
+            : 0;
+        const playerStock = Math.max(0, playerMaterials - state.construction.bag);
+
+        return helperReservations + playerStock;
+    }
+
+    collectHelperMaterials(index) {
+        const helper = this.helperAgents[index];
+        const task = helper.task;
+
+        if (!task) return;
+
+        const amount = rules.refillHelperBag(
+            state.construction,
+            index,
+            this.reservedHelperStock(index)
+        );
+        const bag = state.construction.helperBags[index];
+
+        if (amount) {
+            task.stockMaterials = 0;
+            persist();
+            this.renderHUD();
+            this.say(`Ajudante ${index + 1} pegou ${amount} materiais. Mochila: ${bag}/${BUILDER_CONFIG.bagCapacity}.`);
+        }
+
+        if (bag < task.materials) {
+            this.cancelHelperTask(index);
+            this.say(`Ajudante ${index + 1} está sem materiais para continuar.`);
+            this.renderHUD();
+            return;
+        }
+
+        helper.phase = 'to-target';
+        helper.path = task.pathToTarget ?? rules.findPath(
+            helper.position,
+            position => rules.neighbors(task.target).includes(position),
+            this.blocked
+        );
+
+        if (helper.path === null) this.cancelHelperTask(index);
+    }
+
+    cancelHelperTask(index) {
+        const helper = this.helperAgents[index];
+        helper.path = [];
+        helper.phase = 'idle';
+        helper.task = null;
+        helper.workElapsed = 0;
+        helper.workDuration = 0;
+        this.helperWorkers[index].setWorkProgress(null);
+    }
+
+    startHelperWork(index) {
+        const helper = this.helperAgents[index];
+        const worker = this.helperWorkers[index];
+        const { target, accelerated } = helper.task;
+
+        if (this.built.has(target)) {
+            this.cancelHelperTask(index);
+            return;
+        }
+
+        const type = rules.typeAt(this.grid, target);
+        if ((state.construction.helperBags[index] ?? 0) < type.materials) {
+            this.cancelHelperTask(index);
+            this.say(`Ajudante ${index + 1} está sem materiais para continuar.`);
+            return;
+        }
+
+        const { x, y } = rules.toXY(target);
+        const current = rules.toXY(helper.position);
+        worker.face(x - current.x, y - current.y);
+        helper.phase = 'building';
+        helper.workElapsed = 0;
+        helper.workDuration = type.days * BUILDER_CONFIG.workMs
+            * (accelerated ? 0.5 : 1)
+            / rules.workforceSize(state.construction);
+        worker.setWorkProgress(0);
+        this.say(`Ajudante construindo ${type.name.toLowerCase()}...`);
+        this.renderHUD();
+    }
+
+    stepHelper(index) {
+        const helper = this.helperAgents[index];
+        const worker = this.helperWorkers[index];
+
+        if (helper.path.length) {
+            const next = helper.path.shift();
+
+            if (this.blocked(next)) {
+                this.cancelHelperTask(index);
+                return;
+            }
+
+            const { x, y } = rules.toXY(next);
+            const current = rules.toXY(helper.position);
+            worker.face(x - current.x, y - current.y);
+            helper.position = next;
+            worker.moveTo(x, y);
+            helper.cooldown = BUILDER_CONFIG.stepMs;
+            return;
+        }
+
+        if (helper.phase === 'to-depot') {
+            this.collectHelperMaterials(index);
+            if (helper.phase !== 'to-target') return;
+            if (helper.path.length) return;
+        }
+
+        if (helper.phase === 'to-target') this.startHelperWork(index);
+    }
+
+    finishHelperWork(index) {
+        const helper = this.helperAgents[index];
+        const task = helper.task;
+        this.cancelHelperTask(index);
+
+        if (!task || this.built.has(task.target)) return;
+
+        const result = rules.applyHelperBuild(
+            this.grid,
+            state.construction,
+            this.built,
+            helper.position,
+            this.depot,
+            index,
+            task.target,
+            task.accelerated
+        );
+
+        if (!result.ok) {
+            this.say(`Ajudante aguardando recursos: ${result.reason}`);
+            this.renderHUD();
+            return;
+        }
+
+        delete state.project.clientReview;
+        const left = rules.pendingCells(this.grid, this.built).length;
+        state.project.project.status = left ? 'construction-in-progress' : 'built';
+
+        if (!left) {
+            state.construction.completedAt = new Date().toISOString();
+            notify('Os ajudantes concluíram a construção!');
+        }
+
+        persist();
+        this.plan.draw(this.grid, this.built);
+        this.say(`Ajudante concluiu ${result.type.name.toLowerCase()}.`);
+        this.renderHUD();
+    }
+
+    updateHiredHelpers(deltaMS) {
+        const count = state.construction.helpers;
+
+        for (let index = 0; index < count; index++) {
+            const helper = this.helperAgents[index];
+            const worker = this.helperWorkers[index];
+            worker.update(deltaMS);
+
+            if (!helper.task) continue;
+            if (this.built.has(helper.task.target)) {
+                this.cancelHelperTask(index);
+                continue;
+            }
+
+            if (helper.phase === 'building') {
+                helper.workElapsed += deltaMS;
+                worker.setWorkProgress(
+                    Math.min(1, helper.workElapsed / helper.workDuration)
+                );
+                if (helper.workElapsed >= helper.workDuration) this.finishHelperWork(index);
+            } else {
+                helper.cooldown -= deltaMS;
+                if (helper.cooldown <= 0) this.stepHelper(index);
+            }
+        }
+
+        this.helperScanCooldown -= deltaMS;
+        if (this.helperScanCooldown > 0) return;
+        this.helperScanCooldown = BUILDER_CONFIG.workMs;
+
+        let assigned = false;
+
+        for (let index = 0; index < count; index++) {
+            const helper = this.helperAgents[index];
+            if (helper.task) continue;
+
+            const assignment = this.findHelperTarget(helper, index);
+            if (!assignment) break;
+
+            helper.task = assignment;
+            helper.path = assignment.needsRefill
+                ? assignment.pathToDepot
+                : assignment.pathToTarget;
+            helper.phase = assignment.needsRefill ? 'to-depot' : 'to-target';
+            helper.cooldown = 0;
+            assigned = true;
+        }
+
+        if (assigned) this.renderHUD();
+    }
+
     /* ---------- Ajudante automático ---------- */
 
     planAutoAction() {
         const { construction } = state;
         const pending = new Set(rules.pendingCells(this.grid, this.built));
         let needMaterials = false;
+        const availableStock = Math.max(
+            0,
+            construction.stock - this.reservedHelperStock()
+        );
 
         for (const target of rules.explore(this.here, this.blocked).order) {
             if (!pending.has(target)) continue;
@@ -416,7 +761,7 @@ export class BuilderScreen {
             if (construction.money < rules.buildCost(type, construction.fastMode)) continue;
 
             if (construction.bag < type.materials) {
-                needMaterials ||= construction.bag + construction.stock >= type.materials;
+                needMaterials ||= construction.bag + availableStock >= type.materials;
                 continue;
             }
 
@@ -455,6 +800,7 @@ export class BuilderScreen {
         }
 
         this.worker.update(deltaMS);
+        this.updateHiredHelpers(deltaMS);
         this.cooldown -= deltaMS;
 
         if (this.work) {
@@ -525,6 +871,7 @@ export class BuilderScreen {
         const percentage = total ? Math.round(done / total * 100) : 0;
         const days = rules.daysFrom(construction?.effort ?? 0);
 
+        this.renderHelpers();
         byId('resource-money').textContent = `$${construction?.money ?? 0}`;
         byId('resource-materials').textContent =
             `${construction?.bag ?? 0}/${BUILDER_CONFIG.bagCapacity}`;
@@ -538,19 +885,44 @@ export class BuilderScreen {
         const info = byId('construction-info');
         const extensionButton = byId('request-deadline-extension');
         const fastBuildButton = byId('fast-build-toggle');
+        const hireButton = byId('hire-helper');
 
         if (!this.ready) {
             status.textContent = 'Aguardando planta';
             info.textContent = 'Importe uma planta para começar.';
             byId('construction-options-info').textContent =
                 'Importe uma planta para negociar o prazo ou acelerar a construção.';
+            byId('builder-learning-feedback').textContent =
+                'GPR: importe um plano para acompanhar recursos, progresso e prazo.';
             extensionButton.disabled = true;
             extensionButton.textContent = 'Solicitar extensão de prazo';
             fastBuildButton.disabled = true;
             fastBuildButton.textContent = 'Ativar aceleração';
+            hireButton.disabled = true;
+            hireButton.textContent = 'Contratar ajudante';
+            byId('helper-info').textContent =
+                'Após importar uma planta, os ajudantes caminham até o depósito e percorrem a obra para construir.';
             this.say('Importe uma planta ou conclua uma no arquiteto.');
             return;
         }
+
+        const helperTerms = rules.helperHireTerms(state.project);
+        const helpersAtLimit = construction.helpers >= BUILDER_CONFIG.maxHelpers;
+        const constructionComplete = total > 0 && done === total;
+        const helperBackpacks = construction.helperBags
+            .slice(0, construction.helpers)
+            .map((materials, index) => `A${index + 1}: ${materials}/${BUILDER_CONFIG.bagCapacity}`)
+            .join(' · ');
+        hireButton.disabled = helpersAtLimit || constructionComplete || Boolean(this.work);
+        hireButton.textContent = helpersAtLimit
+            ? `Equipe completa (${construction.helpers} ajudantes)`
+            : constructionComplete
+                ? 'Construção concluída'
+                : this.work
+                    ? 'Aguarde a conclusão do elemento'
+                : `Contratar ajudante ($${helperTerms.cost})`;
+        byId('helper-info').textContent =
+            `Cada ajudante custa ${helperTerms.cost} (2,5% do orçamento, arredondado para cima). Eles caminham até o depósito, abastecem a própria mochila e percorrem a planta para construir. Mochilas: ${helperBackpacks || 'nenhuma'}. Equipe: você + ${construction.helpers} ajudante(s), máximo de ${BUILDER_CONFIG.maxHelpers}.`;
 
         const extensionTerms = rules.deadlineExtensionTerms(state.project);
         const effectiveDeadline = state.project.client.deadline
@@ -570,7 +942,9 @@ export class BuilderScreen {
 
         status.textContent = total && done === total
             ? 'Concluída'
-            : this.auto ? 'Ajudante trabalhando' : 'Em obra';
+            : this.auto ? 'Ajudante automático trabalhando'
+                : this.helperAgents.some(helper => helper.task) ? 'Equipe auxiliando'
+                    : 'Em obra';
 
         const { project, client } = state.project;
         const needed = rules.requiredResources(
@@ -579,7 +953,22 @@ export class BuilderScreen {
             construction.fastMode
         );
         const lacking = needed.money > construction.money
-            || needed.materials > construction.bag + construction.stock;
+            || needed.materials > construction.bag
+                + construction.stock
+                + construction.helperBags.reduce((total, materials) => total + materials, 0);
+        const learningFeedback = byId('builder-learning-feedback');
+
+        if (days > effectiveDeadline) {
+            learningFeedback.textContent = construction.extensionUsed
+                ? 'GPR: o prazo negociado também foi ultrapassado. Revise o escopo e os recursos antes de continuar.'
+                : 'GPR: o acompanhamento mostra atraso. A extensão disponível troca parte do orçamento por mais prazo.';
+        } else if (lacking) {
+            learningFeedback.textContent = 'GPR: os recursos restantes não cobrem o trabalho pendente. Revise o escopo ou desative a aceleração para reduzir custos.';
+        } else if (construction.fastMode) {
+            learningFeedback.textContent = 'GPR: aceleração reduz o tempo dos próximos elementos, mas aumenta seus custos. Acompanhe o saldo para evitar falta de recursos.';
+        } else {
+            learningFeedback.textContent = 'MR-MPS-SW (ciclo simplificado) e GPR: compare progresso, prazo e recursos com o plano e ajuste as decisões conforme os resultados.';
+        }
 
         info.innerHTML = `
             <strong>${escapeHTML(project.name)}</strong><br>
@@ -595,11 +984,49 @@ export class BuilderScreen {
             ${construction.acceleratedTiles
                 ? `Elementos acelerados: ${construction.acceleratedTiles}<br>`
                 : ''}
+            Equipe: você + ${construction.helpers} ajudante(s)<br>
             ${days > effectiveDeadline
                 ? '<span class="bad">Prazo ultrapassado!</span>'
                 : '<span class="good">Dentro do prazo</span>'}
             ${lacking ? '<br><span class="warning">Recursos não bastam para a planta toda.</span>' : ''}
         `;
+    }
+
+    renderHelpers() {
+        const hired = this.ready ? state.construction.helpers : 0;
+        const depotReady = this.depot !== null && this.depot !== undefined;
+        const startPositions = depotReady
+            ? rules.explore(this.depot, this.blocked).order.sort((a, b) => {
+                const aPos = rules.toXY(a);
+                const bPos = rules.toXY(b);
+                const depotPos = rules.toXY(this.depot);
+                const distance = pos =>
+                    Math.abs(pos.x - depotPos.x) + Math.abs(pos.y - depotPos.y);
+
+                return distance(aPos) - distance(bPos);
+            })
+            : [];
+
+        this.helperWorkers.forEach((worker, index) => {
+            const helper = this.helperAgents[index];
+            const visible = Boolean(depotReady && index < hired);
+
+            worker.container.visible = visible;
+
+            if (visible && helper.position === null) {
+                const occupied = new Set([
+                    this.depot,
+                    ...this.helperAgents
+                        .slice(0, index)
+                        .map(other => other.position)
+                        .filter(position => position !== null)
+                ]);
+                helper.position = startPositions.find(position => !occupied.has(position))
+                    ?? this.depot;
+                const { x, y } = rules.toXY(helper.position);
+                worker.place(x, y);
+            }
+        });
     }
 
     renderClientFeedback() {

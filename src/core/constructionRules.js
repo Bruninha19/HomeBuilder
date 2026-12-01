@@ -46,9 +46,47 @@ export function createConstruction(budget) {
         deadlineExtension: 0,
         extensionUsed: false,
         extensionCost: 0,
+        helpers: 0,
+        helperBags: [],
         fastMode: false,
         acceleratedTiles: 0
     };
+}
+
+export function helperHireTerms(project) {
+    const budget = Number(project?.client?.budget) || 0;
+
+    return {
+        cost: Math.max(1, Math.ceil(budget * BUILDER_CONFIG.helperCostRate))
+    };
+}
+
+export function hireHelper(construction, project) {
+    if (construction.helpers >= BUILDER_CONFIG.maxHelpers) {
+        return { ok: false, reason: 'A equipe já atingiu o limite de ajudantes.' };
+    }
+
+    const terms = helperHireTerms(project);
+
+    if (construction.money < terms.cost) {
+        return {
+            ok: false,
+            reason: `Dinheiro insuficiente. Contratar um ajudante custa $${terms.cost}.`
+        };
+    }
+
+    construction.money -= terms.cost;
+    construction.helpers++;
+    construction.helperBags.push(0);
+
+    return { ok: true, terms };
+}
+
+export function workforceSize(construction) {
+    return 1 + Math.min(
+        BUILDER_CONFIG.maxHelpers,
+        Math.max(0, Math.floor(Number(construction.helpers) || 0))
+    );
 }
 
 export function acceleratedCost(type) {
@@ -195,16 +233,79 @@ export function applyBuild(grid, construction, target, accelerated = constructio
 
     construction.money -= buildCost(type, accelerated);
     construction.bag -= type.materials;
-    construction.effort += type.days * (accelerated ? 0.5 : 1);
+    construction.effort += type.days * (accelerated ? 0.5 : 1) / workforceSize(construction);
     if (accelerated) construction.acceleratedTiles++;
     construction.built.push(target);
 }
 
+export function applyHelperBuild(
+    grid,
+    construction,
+    built,
+    player,
+    depot,
+    helperIndex,
+    target,
+    accelerated = construction.fastMode
+) {
+    const type = typeAt(grid, target);
+    const fail = reason => ({ ok: false, reason });
+
+    if (!type) return fail('Não há nada na planta aqui.');
+    if (built.has(target)) return fail('Esse elemento já foi construído.');
+    if (construction.money < buildCost(type, accelerated)) {
+        return fail('Dinheiro insuficiente para construir esse elemento.');
+    }
+    if ((construction.helperBags[helperIndex] ?? 0) < type.materials) {
+        return fail('Mochila do ajudante sem materiais. Ele precisa voltar ao depósito.');
+    }
+
+    const helperConstruction = {
+        ...construction,
+        bag: construction.helperBags[helperIndex]
+    };
+    const check = checkBuild({
+        grid,
+        construction: helperConstruction,
+        built,
+        player,
+        depot,
+        target,
+        accelerated
+    });
+
+    if (!check.ok) return check;
+
+    applyBuild(grid, helperConstruction, target, accelerated);
+
+    construction.helperBags[helperIndex] = helperConstruction.bag;
+    construction.money = helperConstruction.money;
+    construction.effort = helperConstruction.effort;
+    construction.acceleratedTiles = helperConstruction.acceleratedTiles;
+    built.add(target);
+
+    return { ok: true, type };
+}
+
+export function refillHelperBag(construction, helperIndex, reservedStock = 0) {
+    const current = construction.helperBags[helperIndex] ?? 0;
+    const availableStock = Math.max(0, construction.stock - reservedStock);
+    const amount = Math.min(
+        BUILDER_CONFIG.bagCapacity - current,
+        availableStock
+    );
+
+    construction.helperBags[helperIndex] = current + amount;
+    construction.stock -= amount;
+
+    return amount;
+}
+
 // Passa materiais do estoque para a mochila
-export function refillBag(construction) {
+export function refillBag(construction, reservedStock = 0) {
     const amount = Math.min(
         BUILDER_CONFIG.bagCapacity - construction.bag,
-        construction.stock
+        Math.max(0, construction.stock - reservedStock)
     );
 
     construction.bag += amount;

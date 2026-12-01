@@ -53,6 +53,8 @@ npm run dev
 
 Abra o endereço exibido pelo Vite, normalmente `http://localhost:5173/`. Para gerar a versão de produção, use `npm run build`.
 
+O [relatório do jogo](RELATORIO.md) resume objetivo, regras e relação com o MR-MPS-SW, REQ e GPR.
+
 O fluxo do jogo é:
 
 1. Edite o briefing ou gere um cliente aleatório e exporte o JSON.
