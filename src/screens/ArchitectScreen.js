@@ -11,7 +11,6 @@ export class ArchitectScreen {
     constructor(app) {
         this.renderer = new PlanRenderer();
         this.tool = 'floor';
-        this.rotation = 0;
         this.stroke = null;
         this.hasImportedProject = false;
 
@@ -64,7 +63,7 @@ export class ArchitectScreen {
 
             state.draft[y][x] = this.stroke.erase
                 ? null
-                : { type: this.tool, rotation: this.rotation };
+                : { type: this.tool, rotation: 0 };
         }
 
         this.stroke.last = to;
@@ -80,11 +79,6 @@ export class ArchitectScreen {
                 button.classList.add('active');
                 this.tool = button.dataset.tool;
             });
-        });
-
-        byId('rotate-tool').addEventListener('click', () => {
-            this.rotation = (this.rotation + 90) % 360;
-            notify(`Rotação: ${this.rotation}°`);
         });
 
         byId('clear-plan').addEventListener('click', () => {

@@ -51,6 +51,7 @@ export class BuilderScreen {
         this.work = null;  // construção em andamento
         this.arrival = null;
         this.auto = false;
+        this.helperAuto = false;
         this.hasImportedProject = false;
         this.importedProjectId = sessionStorage.getItem('houseBuilder_builderProject');
         this.helperAgents = Array.from(
@@ -64,7 +65,7 @@ export class BuilderScreen {
 
         app.ticker.add(ticker => this.update(ticker.deltaMS));
 
-        subscribe(() => this.reset());
+        subscribe(() => this.reset(true));
         this.reset();
     }
 
@@ -105,18 +106,23 @@ export class BuilderScreen {
 
     blocked = index => rules.isBlocked(this.grid, this.built, index);
 
-    reset() {
+    reset(preserveAutomation = false) {
         if (state.project?.project?.id && state.project.project.id === this.importedProjectId) {
             this.hasImportedProject = true;
         }
         this.path = [];
         this.work = null;
         this.arrival = null;
-        this.auto = false;
-        this.helperAgents.forEach((helper, index) => {
-            this.helperAgents[index] = Object.assign(helper, createHelperState());
-        });
-        this.helperScanCooldown = 0;
+        if (!preserveAutomation) {
+            this.auto = false;
+            this.helperAuto = false;
+        }
+        if (!preserveAutomation) {
+            this.helperAgents.forEach((helper, index) => {
+                this.helperAgents[index] = Object.assign(helper, createHelperState());
+            });
+            this.helperScanCooldown = 0;
+        }
         this.cursor.clear();
 
         this.depotLayer.visible = this.ready;
@@ -221,10 +227,14 @@ export class BuilderScreen {
         });
 
         button('build-all', () => {
-            const enable = !this.auto;
+            const enable = !(this.auto || this.helperAuto);
 
             this.stopAutomation();
             this.auto = enable;
+            this.helperAuto = enable;
+
+            if (!enable) this.stopHiredHelpers();
+
             this.renderHUD();
         });
 
@@ -237,6 +247,7 @@ export class BuilderScreen {
             }
 
             persist();
+            this.helperAuto = true;
             this.renderHUD();
             notify(`Ajudante contratado por $${result.terms.cost}. Ele vai ao depósito e construirá elementos automaticamente.`);
         });
@@ -264,7 +275,6 @@ export class BuilderScreen {
         });
 
         button('fast-build-toggle', () => {
-            this.stopAutomation();
             state.construction.fastMode = !state.construction.fastMode;
             persist();
             this.renderHUD();
@@ -288,6 +298,8 @@ export class BuilderScreen {
                 loadProject(await readJSONFile(file));
                 this.importedProjectId = state.project.project.id;
                 this.hasImportedProject = true;
+                this.stopAutomation();
+                this.helperAuto = false;
                 sessionStorage.setItem('houseBuilder_builderProject', this.importedProjectId);
                 this.reset();
                 notify('Planta importada!');
@@ -307,6 +319,16 @@ export class BuilderScreen {
         this.auto = false;
 
         if (wasAuto) this.renderHUD();
+    }
+
+    stopHiredHelpers() {
+        this.helperAuto = false;
+
+        for (let index = 0; index < state.construction?.helpers; index++) {
+            this.cancelHelperTask(index);
+        }
+
+        this.helperScanCooldown = 0;
     }
 
     /* ---------- Movimento ---------- */
@@ -742,7 +764,7 @@ export class BuilderScreen {
         }
 
         this.helperScanCooldown -= deltaMS;
-        if (this.helperScanCooldown > 0) return;
+        if (!this.helperAuto || this.helperScanCooldown > 0) return;
         this.helperScanCooldown = BUILDER_CONFIG.workMs;
 
         let assigned = false;
@@ -902,7 +924,8 @@ export class BuilderScreen {
         byId('resource-days').textContent = `${days}d`;
         byId('construction-progress').style.width = `${percentage}%`;
         byId('progress-label').textContent = `${percentage}% concluído (${done}/${total})`;
-        byId('build-all').textContent = this.auto ? 'Parar ajudante' : 'Ajudante automático';
+        byId('build-all').textContent =
+            this.auto || this.helperAuto ? 'Parar ajudante' : 'Ajudante automático';
         this.renderClientFeedback();
 
         const status = byId('builder-status');
@@ -967,7 +990,7 @@ export class BuilderScreen {
         status.textContent = total && done === total
             ? 'Concluída'
             : this.auto ? 'Ajudante automático trabalhando'
-                : this.helperAgents.some(helper => helper.task) ? 'Equipe auxiliando'
+                : this.helperAuto && this.helperAgents.some(helper => helper.task) ? 'Equipe auxiliando'
                     : 'Em obra';
 
         const { project, client } = state.project;
