@@ -133,6 +133,8 @@ export class ClientReviewScreen {
         context.fillStyle = '#101722';
         context.fillRect(0, 0, canvas.width, canvas.height);
 
+        if (!this.spriteImages) this.spriteImages = new Map();
+
         grid.forEach((row, y) => row.forEach((cell, x) => {
             if (!cell) return;
 
@@ -143,6 +145,38 @@ export class ClientReviewScreen {
             context.fillStyle = color;
             context.fillRect(x * tileSize, y * tileSize, tileSize, tileSize);
 
+            // Tenta desenhar o SVG
+            if (type.sprite) {
+                const key = type.sprite;
+                let img = this.spriteImages.get(key);
+
+                if (!img) {
+                    img = new Image();
+                    img.src = key;
+                    img.onload = () => this.drawPlan(); // redesenha quando carregar
+                    this.spriteImages.set(key, img);
+                }
+
+                if (img.complete && img.naturalWidth > 0) {
+                    const scale = Math.min(
+                        (tileSize - 4) / img.naturalWidth,
+                        (tileSize - 4) / img.naturalHeight
+                    );
+                    const w = img.naturalWidth * scale;
+                    const h = img.naturalHeight * scale;
+                    const dx = x * tileSize + (tileSize - w) / 2;
+                    const dy = y * tileSize + (tileSize - h) / 2;
+
+                    context.save();
+                    context.translate(dx + w / 2, dy + h / 2);
+                    context.rotate(cell.rotation * Math.PI / 180);
+                    context.globalAlpha = isBuilt ? 1 : 0.5;
+                    context.drawImage(img, -w / 2, -h / 2, w, h);
+                    context.restore();
+                }
+            }
+
+            // Destaque da borda
             if (isBuilt) {
                 context.strokeStyle = '#83d69b';
                 context.lineWidth = 3;

@@ -13,16 +13,17 @@ export const GAME_CONFIG = {
 
 // colisao do boneco
 export const TILE_TYPES = {
-    floor:    { name: 'Piso',     symbol: '',  color: 0x8b7355, cost: 50,  materials: 1, days: 1, layer: 1 },
-    wall:     { name: 'Parede',   symbol: '▦', color: 0x9baabe, cost: 150, materials: 3, days: 2, layer: 2, solid: true },
-    door:     { name: 'Porta',    symbol: 'D', color: 0x8b4513, cost: 200, materials: 2, days: 1, layer: 3 },
-    window:   { name: 'Janela',   symbol: '═', color: 0x79baf1, cost: 180, materials: 2, days: 1, layer: 3, solid: true },
-    bedroom:  { name: 'Quarto',   symbol: 'Q', color: 0x7189bd, cost: 100, materials: 1, days: 1, layer: 1 },
-    bathroom: { name: 'Banheiro', symbol: 'B', color: 0x65b8b0, cost: 120, materials: 1, days: 1, layer: 1 },
-    living:   { name: 'Sala',     symbol: 'S', color: 0xc69b63, cost: 100, materials: 1, days: 1, layer: 1 },
-    kitchen:  { name: 'Cozinha',  symbol: 'C', color: 0xc77b52, cost: 130, materials: 1, days: 1, layer: 1 },
-    garage:   { name: 'Garagem',  symbol: 'G', color: 0x777f8c, cost: 140, materials: 2, days: 1, layer: 1 },
-    garden:   { name: 'Jardim',   symbol: '♣', color: 0x5b9b62, cost: 40,  materials: 1, days: 1, layer: 0 }
+    floor:    { name: 'Piso',     symbol: '',  color: 0x8b7355, cost: 50,  materials: 1, days: 1, layer: 1, sprite: '/assets/sprites/floor.png' },
+
+    wall:     { name: 'Parede',   symbol: '▦', color: 0x9baabe, cost: 150, materials: 3, days: 2, layer: 2, solid: true, sprite: '/assets/sprites/parede.png' },
+    door:     { name: 'Porta',    symbol: 'D', color: 0x8b4513, cost: 200, materials: 2, days: 1, layer: 3, sprite: '/assets/sprites/porta_2.png' },
+    window:   { name: 'Janela',   symbol: '═', color: 0x79baf1, cost: 180, materials: 2, days: 1, layer: 3, solid: true, sprite: '/assets/sprites/janela.png' },
+    bedroom:  { name: 'Quarto',   symbol: 'Q', color: 0x7189bd, cost: 100, materials: 1, days: 1, layer: 1, sprite: '/assets/sprites/piso_quarto.png' },
+    bathroom: { name: 'Banheiro', symbol: 'B', color: 0x65b8b0, cost: 120, materials: 1, days: 1, layer: 1, sprite: '/assets/sprites/piso_banheiro.png' },
+    living:   { name: 'Sala',     symbol: 'S', color: 0xc69b63, cost: 100, materials: 1, days: 1, layer: 1, sprite: '/assets/sprites/piso_sala.png' },
+    kitchen:  { name: 'Cozinha',  symbol: 'C', color: 0xc77b52, cost: 130, materials: 1, days: 1, layer: 1, sprite: '/assets/sprites/piso_cozinha.png' },
+    garage:   { name: 'Garagem',  symbol: 'G', color: 0x777f8c, cost: 140, materials: 2, days: 1, layer: 1, sprite: '/assets/sprites/piso_garagem.png' },
+    garden:   { name: 'Jardim',   symbol: '♣', color: 0x5b9b62, cost: 40,  materials: 1, days: 1, layer: 0, sprite: '/assets/sprites/jardim.png' }
 };
 
 export const ROOM_TYPES = ['bedroom', 'bathroom', 'living', 'kitchen', 'garage'];
